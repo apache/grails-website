@@ -10361,6 +10361,53 @@ Dropping it changes the memory layout, and from JDK 27 compressed class pointers
 </div>
 </div>
 <div class="sect3">
+<h4 id="_a_setting_makes_a_sort_by_an_association_to_a_single_instance_keep_every_instance_with_hibernate_7">A setting makes a sort by an association to a single instance keep every instance with Hibernate 7</h4>
+<div class="paragraph">
+<p>With GORM for Hibernate 7, a sort by a property of an association, such as <code>Book.list(sort: 'author.name')</code>, read the property through the association path, which Hibernate joins with an inner join. The sort therefore leaves out the instances whose association is <code>null</code>. That is unchanged by default. As of Grails 8.0.1, the <code>grails.gorm.leftJoinAssociationSort</code> setting, which GORM for Hibernate 5 reads as well, makes a sort by an association to a single instance join the association with a left join, so that such a sort no longer changes which instances a query returns. The setting does not change a sort by a collection, which is described below. To enable it:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">grails</span>:
+    <span class="key">gorm</span>:
+        <span class="key">leftJoinAssociationSort</span>: <span class="string"><span class="content">true</span></span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The setting applies to <code>list</code>, to <code>findWhere</code> and <code>findAllWhere</code>, to dynamic finders, to criteria queries, and to where queries and detached criteria. It is disabled by default in Grails 8.0, enabled by default as of Grails 8.1, and removed in Grails 9.</p>
+</div>
+<div class="paragraph">
+<p>A sort inside an association block also uses the join type requested for its full path at the query root. For example, <code>join('team.club', JoinType.LEFT)</code> keeps a player whose team has no club when the query sorts with <code>team { order('club.name') }</code>, whether the join is requested before or after the block. An explicit INNER request still excludes that player, even with <code>leftJoinAssociationSort</code> enabled. This applies when sorting by the associated identifier too.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>With the setting, the instances whose association is <code>null</code> are returned, and the <code>totalCount</code> of a paged list counts the instances that the list returns. Whether they come first or last depends on how the database sorts nulls. Where they come first, they are also on the first page of a paged list, and one of them is what <code>first</code> or a <code>findBy</code> finder with such a sort returns. To leave them out, add a criterion that the association is not <code>null</code>, such as <code>Book.where { author != null }.list(sort: 'author.name')</code>.</p>
+</li>
+<li>
+<p>A query that has criteria on the association still joins it for those criteria, with an inner join by default, and the sort uses that join. A join type that a where query, a detached criteria or a dynamic finder requests for the association, as <code>fetch: [author: JoinType.INNER]</code> does, is used for the sort as well. So is the left join of a fetch mode, with or without the setting: a sort by an association that a where query, a detached criteria or a dynamic finder fetches with <code>'join'</code> or <code>'eager'</code>, as in <code>Book.where { &#8230;&#8203; }.list(sort: 'author.name', fetch: [author: 'join'])</code>, or with <code>join('author')</code> on a where query or a detached criteria, now returns the books without an author, as a static <code>list</code> with such a fetch already did. GORM for Hibernate 5 leaves them out while the setting is disabled. To leave them out as before, request <code>fetch: [author: JoinType.INNER]</code> or <code>join('author', JoinType.INNER)</code>, or, with the setting disabled, leave the fetch out.</p>
+</li>
+<li>
+<p>With the setting disabled, <code>count</code> on a sorted where query and the <code>totalCount</code> of sorted criteria, detached-criteria and static <code>list</code> pages now retain the sort&#8217;s inner joins. They therefore leave out roots without those associations, as the list does; previously they counted those roots too. With the setting enabled, the left joins keep them. A sort through a collection counts a row for each element of the collection, as described below. The count omits the SQL <code>ORDER BY</code>, but keeps the joins that affect its rows. Remove the sort from a separate count query to count roots without that sort restriction. <code>findWhere</code> and <code>findAllWhere</code> now apply their <code>sort</code> argument, as they do with Hibernate 5. They ignored it, so <code>findWhere</code> returned any of the matching instances. With a sort by a property of an association they leave out the instances without it unless the setting is enabled, like every other sorted query.</p>
+</li>
+<li>
+<p>An inner join that a query requests for an association to a single instance, with <code>join('author', JoinType.INNER)</code> or <code>fetch: [author: JoinType.INNER]</code>, now also applies to <code>count()</code>, to the <code>totalCount</code> of a paged list and to a query with projections. They counted or returned the instances without the association, which the list itself leaves out. To count those instances as before, request the join only for the query that lists them.</p>
+</li>
+<li>
+<p>A sort by a property of a collection, such as <code>sort: 'tags.name'</code>, works as it does with Hibernate 5. It joins the collection with an inner join, with or without the setting, and leaves out the instances whose collection is empty. <code>list</code> and a criteria query return an instance once for each element of its collection, as with Hibernate 5. A where query, a detached criteria and a dynamic finder return an instance once from the rows that they read; they returned it once for each element. <code>max</code> and <code>offset</code> page through the rows of the elements, and <code>count</code> and the <code>totalCount</code> of a paged list count those rows, so a page of a where query can hold fewer instances than its total counts: for two authors with two books each, <code>Author.where { name ==~ '%' }.list(max: 10, sort: 'books.title')</code> returns the two authors and a <code>totalCount</code> of 4. An association after the collection on the sort path, as in <code>sort: 'books.publisher.name'</code>, is joined with an inner join as well, with or without the setting, so a book without a publisher has no row; with Hibernate 5, the setting keeps its row. A list that fetches a collection, the one it sorts by or another one, returns and counts each instance once. A list that fetches the collection it sorts by with <code>'join'</code> or <code>'eager'</code>, as in <code>Author.where { name ==~ '%' }.list(sort: 'books.title', fetch: [books: 'join'])</code>, sorts through the left join of that fetch, so it also returns the instances whose collection is empty, with or without the setting. For paging without repeated instances, sort by a property of the queried class or of a to-one association instead. <code>Book.list(sort: 'tags.name')</code> failed with a <code>PathException</code> and now works.</p>
+</li>
+<li>
+<p>An <code>order</code> inside an association block of a criteria query, such as <code>author { order('name') }</code>, now sorts the query by that property of the association, through the join of the block, as with Hibernate 5. It was ignored. This also applies inside <code>and</code>, <code>or</code> and <code>not</code>, and the order keeps its place among the orders of the query. The block of a collection, as in <code>books { order('title') }</code>, fetches the collection, so such a query returns each instance once, as on 8.0.0, where Hibernate 5 returns it once for each element. An order in a block that names no property of the association now fails with an <code>IllegalArgumentException</code>, as it does outside a block. In a query that selects distinct values of a property, grouped values or aggregates, such as a query with a <code>distinct</code>, <code>groupProperty</code> or <code>max</code> projection, most databases reject an order by a value that the query does not select, so such a query with an order in a block now fails at the database, as with Hibernate 5. Both orders were ignored. Remove such an order to get the previous result.</p>
+</li>
+<li>
+<p>A query that selects a property of an association with <code>property</code>, <code>distinct</code> or <code>groupProperty</code> and sorts by the same property is ordered by the selected value, as before, and so still returns only the instances that have the association. The same holds for a query that selects the association itself and sorts by one of its properties, such as <code>distinct('author')</code> with <code>order('author.name')</code>.</p>
+</li>
+<li>
+<p>The criteria builder now evaluates the closure of <code>and</code>, <code>or</code> and <code>not</code> itself, as it evaluates every other closure of a criteria query, so an association block inside one of them joins its association as a block outside it does. A join type given to such a block, as in <code>or { author(1) { &#8230;&#8203; } }</code> for a left join, was ignored and is now applied. Without a join type, such a block still joins its association with an inner join, except the block of a self-referencing association, such as <code>or { manager { &#8230;&#8203; } }</code> on an <code>Employee</code> with a <code>manager</code>: it is now joined with a left join, as it is outside a junction and as with Hibernate 5, so the criteria of the junction can match the instances whose association is <code>null</code>. For example, <code>Employee.withCriteria { or { manager { eq('name', 'Ann') }; eq('name', 'Ann') } }</code> now also returns Ann when she has no manager, where 8.0.0 left her out. To keep the inner join, give the block the join type <code>0</code>, as in <code>manager(0) { &#8230;&#8203; }</code>. A join type that the query requests for the association, before or after the junction, as with <code>join('manager', JoinType.INNER)</code> or <code>createAlias('manager', 'm', 0)</code>, still applies to a block inside the junction, as with Hibernate 5. For a block inside another block, that is the join type that the query requests for the path of the block, as <code>join('team.club', JoinType.LEFT)</code> does for the <code>club</code> block of <code>Player.withCriteria { or { team { club(0) { eq('name', 'Arsenal') } }; eq('name', 'u1') } }</code>. It also takes the place of a join type that the block gives, as on 8.0.0 and with Hibernate 5, so <code>join('club', JoinType.LEFT); or { club(0) { eq('name', 'Arsenal') }; isNull('club') }</code> keeps the left join and returns the teams without a club. Unlike a block outside a junction, such a block does not fetch its association, as on 8.0.0, so <code>or { books { &#8230;&#8203; }; tags { &#8230;&#8203; } }</code> can restrict by two collections that are bags.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_more_gsp_tags_html_encode_the_attribute_values_they_write">More GSP tags HTML-encode the attribute values they write</h4>
 <div class="paragraph">
 <p>These tags now HTML-encode the values they write into attributes, as <code>&lt;g:link&gt;</code> and <code>&lt;g:textField&gt;</code> already did and as these tags already encoded their other attributes:</p>
@@ -10491,6 +10538,34 @@ Dropping it changes the memory layout, and from JDK 27 compressed class pointers
 </div>
 </div>
 <div class="sect3">
+<h4 id="_order_in_a_criteria_query_sorts_by_a_property_of_an_association_with_hibernate_5"><code>order</code> in a criteria query sorts by a property of an association with Hibernate 5</h4>
+<div class="paragraph">
+<p>With GORM for Hibernate 5, <code>order</code> in a criteria query, as in <code>Book.createCriteria().list { order('author.name') }</code>, can now sort by a property of an association, also by a path through more than one association. It failed before, except when it was passed a <code>Query.Order</code>, which sorted by a property of the queried class instead. The association is joined as it is for the other sorts: with an inner join, which leaves out the instances whose association is <code>null</code>, or with a left join when the <code>grails.gorm.leftJoinAssociationSort</code> setting is enabled.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Inside the criteria of an association, as in <code>author { order(Query.Order.asc('name')) }</code>, an <code>order</code> that is passed a <code>Query.Order</code> now sorts by the property of that association, as an <code>order</code> by a property name does. It sorted by the property of the queried class that has the same name.</p>
+</li>
+<li>
+<p>An explicit <code>JoinType.LEFT</code> for a collection is also kept by <code>order</code> and the <code>sort</code> argument, including a sort map. For example, <code>Author.createCriteria().list(sort: 'books.title', fetch: [books: JoinType.LEFT]) { }</code> now retains authors without books, in both setting modes. The collection sort still returns a row per element, and a page limits those joined rows. On a paged query the collection loads separately with all its elements; an unpaged query fetches it.</p>
+</li>
+<li>
+<p>A nested LEFT request also keeps intermediate joins made only for the criteria sort outer. For example, a LEFT request for <code>books.publisher</code> keeps an author without books when ordering by <code>books.publisher.name</code> or by <code>books.title</code>, with <code>order</code> or a string or map <code>sort</code> argument. An explicit type or replacement fetch mode on <code>books</code>, and a join used by association criteria, retain precedence. Limited collection sorts still load complete collections separately.</p>
+</li>
+<li>
+<p>A loading mode alone, such as <code>fetch: [books: 'select']</code>, does not override that implied left join. The same holds for <code>'join'</code>, <code>'lazy'</code>, <code>'eager'</code> and the criteria <code>select</code>, <code>join</code> and <code>fetchMode</code> methods. A replacement fetch mode retains precedence only when it replaces a requested join type. If the sort and request take different paths through the same association, such as sorting by <code>books.author.name</code> while requesting LEFT for <code>books.publisher</code>, only their shared association is implied LEFT; the other joins still follow their explicit types or <code>grails.gorm.leftJoinAssociationSort</code>.</p>
+</li>
+<li>
+<p>The <code>sort</code> argument of the <code>list</code> of a criteria query can also start with an alias that the criteria give an association, as in <code>Book.createCriteria().list(sort: 'a.name', max: 10) { createAlias('author', 'a') }</code>. Such a sort was ignored, and failed with a <code>ClassCastException</code> when it was an entry of a <code>Map</code> of sort properties.</p>
+</li>
+<li>
+<p>When the path continues through another association, such as <code>sort: 'a.publisher.name'</code>, applying the formerly ignored sort can leave out books whose author has no publisher. The new join is inner unless <code>grails.gorm.leftJoinAssociationSort</code> is enabled or the query requests a left join for that path. Remove the sort to retain the former unsorted rows, or enable the setting to retain those rows while sorting them.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_a_join_type_requested_for_an_association_is_always_applied_with_hibernate_5">A join type requested for an association is always applied with Hibernate 5</h4>
 <div class="paragraph">
 <p>With GORM for Hibernate 5, a where query, a detached criteria, a dynamic finder or a criteria query can request the type of the join of an association, with the <code>fetch</code> argument, as in <code>Book.where { &#8230;&#8203; }.list(fetch: [author: JoinType.INNER])</code>, with <code>join('author', JoinType.INNER)</code>, or, on a data service method that queries by its parameters, such as <code>Book find(String title)</code>, with <code>@Join(value = 'author', type = JoinType.INNER)</code>. In a where query, a detached criteria and a dynamic finder, the requested join type was only used when the query also had criteria on the association, and a criteria query never used it. The association was otherwise fetched with an outer join, whatever join type was requested, so the query also returned the instances whose association is <code>null</code>. As of Grails 8.0.1, and 7.0.18 on the 7.0.x line, a requested join type other than <code>JoinType.LEFT</code> is applied whether or not anything else in the query uses the association.</p>
@@ -10510,7 +10585,16 @@ Dropping it changes the memory layout, and from JDK 27 compressed class pointers
 <p><code>updateAll</code> and <code>deleteAll</code> apply the join type that the where query or the detached criteria requests too, so they leave out the instances that the join type leaves out of <code>list</code>: <code>Book.where { title ==~ 'Draft%' }.join('author', JoinType.INNER).deleteAll()</code> no longer deletes the drafts without an author. To update or delete those as well, as before, do not request a join type for the association, or request <code>JoinType.LEFT</code>. A sort is not applied to an update or a delete: while <code>grails.gorm.leftJoinAssociationSort</code> is off, a sort by a property of an association leaves the instances whose association is <code>null</code> out of <code>list</code>, and <code>updateAll</code> and <code>deleteAll</code> still change them. MySQL, and MariaDB before version 10.3, do not allow an update or a delete to select from the table that it modifies. With a MySQL dialect, or a MariaDB dialect older than <code>MariaDB103Dialect</code>, <code>updateAll</code> and <code>deleteAll</code> therefore select the identifiers of the instances first, and then update or delete the instances with those identifiers, when the join type is requested for a path that leads back to the queried class, such as the <code>parent</code> of a category, or that starts with a collection of a basic type.</p>
 </li>
 <li>
-<p>A join type requested for a path through more than one association, such as <code>fetch: ['author.publisher': JoinType.INNER]</code>, was ignored unless the query had criteria on the path. Every association on the path is now joined and fetched, with the requested join type for the last one, so <code>JoinType.INNER</code> leaves out the instances without an author as well as those whose author has no publisher. When the path passes through a collection, such as <code>books</code> in <code>fetch: ['books.publisher': JoinType.INNER]</code>, the query is restricted to the instances for which the join returns a row, and counts each of them once. The collection and the other associations on the path are fetched as well, with outer joins, so the collection holds all of its elements, also the books without a publisher: a join type decides which instances a query returns, and never leaves elements out of a fetched collection. A where query and a dynamic finder return each author once, and a criteria query returns an author once for each of the books that it fetches. A <code>JoinType.LEFT</code> requested for such a path, as in <code>fetch: ['books.publisher': JoinType.LEFT]</code>, now fetches the associations on the path as well: it fetched none of them.</p>
+<p>A join type requested for a path through more than one association, such as <code>fetch: ['author.publisher': JoinType.INNER]</code>, was ignored unless the query had criteria on the path. Every association on the path is now joined and fetched, with the requested join type for the last one, so <code>JoinType.INNER</code> leaves out the instances without an author as well as those whose author has no publisher. When the path passes through a collection, such as <code>books</code> in <code>fetch: ['books.publisher': JoinType.INNER]</code>, the query is restricted to the instances for which the join returns a row, and counts each of them once. The collection and the other associations on the path are fetched as well, with outer joins, so the collection holds all of its elements, also the books without a publisher: a join type decides which instances a query returns, and never leaves elements out of a fetched collection. A where query, a dynamic finder and a query by example with a typed collection fetch return each author once. An unpaged criteria query returns an author once for each fetched book. A <code>JoinType.LEFT</code> requested for such a path, as in <code>fetch: ['books.publisher': JoinType.LEFT]</code>, now fetches the associations on the path as well: it fetched none of them.</p>
+</li>
+<li>
+<p><code>list</code>, <code>findWhere</code>, <code>findAllWhere</code>, and <code>find</code> and <code>findAll</code> with an example, now apply a join type in their <code>fetch</code> argument, as in <code>Book.list(fetch: [author: JoinType.INNER])</code>. They ignored it and returned the books without an author, and <code>list</code> did not fetch the association. <code>list</code> now fetches it with the requested join type, and returns each instance once when it fetches a collection, as in <code>Author.list(fetch: [books: JoinType.INNER])</code>. Hibernate does not support right joins in the criteria queries that <code>list</code> runs, so <code>list</code> applies <code>JoinType.RIGHT</code> like <code>JoinType.INNER</code>.</p>
+</li>
+<li>
+<p><code>findWhere</code>, <code>findAllWhere</code>, and <code>find</code> and <code>findAll</code> with an example also keep an explicitly requested left collection join when sorting by that collection. With <code>fetch: [books: JoinType.LEFT], sort: 'books.title'</code>, an otherwise matching author without books is now returned, in both setting modes. This includes intermediate collections of a nested left-join path: <code>fetch: ['books.publisher': JoinType.LEFT], sort: 'books.publisher.name'</code> keeps authors without books and books without a publisher. An explicit intermediate <code>JoinType.INNER</code> still restricts the results. A query limited by <code>max</code>, <code>offset</code>, or a single-result finder loads the collection separately to keep all its elements. <code>findAll</code> with an example returns distinct roots when its <code>fetch</code> argument requests a <code>JoinType</code> for a collection or a path through one, as <code>findAllWhere</code> does. This applies with and without pagination and with either compatibility setting. A collection sort still pages joined rows before removing duplicates from each page; it does not promise distinct roots across pages. Plain <code>'join'</code> and <code>'eager'</code> collection fetches on example queries retain their legacy repeated roots, including when another, to-one fetch requests a join type.</p>
+</li>
+<li>
+<p>Pagination also keeps complete collections for <code>findWhere</code>, <code>findAllWhere</code>, and <code>find</code> and <code>findAll</code> with an example when there is no association sort. For example, <code>Author.findAll(new Author(), [max: 1, sort: 'id', fetch: [books: JoinType.LEFT]])</code> returns the first author and loads all of that author&#8217;s books separately when accessed. When only the typed fetch request uses the collection, <code>max</code> and <code>offset</code> apply to root instances rather than joined collection rows. This includes nested typed fetch paths and a query with only <code>offset</code>; a sort or criterion on the collection can still make the page count joined rows.</p>
 </li>
 <li>
 <p>Bulk operations also apply join types requested inside a subquery, including a subquery in an <code>or</code> or <code>and</code> block. They first select the matching root identifiers with the query&#8217;s join restrictions and tenant filters, then update or delete those identifiers in batches. A bidirectional collection is correlated through its owning property so the tenant filter remains bound. Criteria on an association that already failed in bulk operations remain unsupported.</p>
@@ -10522,10 +10606,19 @@ Dropping it changes the memory layout, and from JDK 27 compressed class pointers
 <p>Sorting a where query, detached criteria or dynamic finder through a nested <code>JoinType.LEFT</code> request also keeps intermediate associations outer when only the sort uses them. For example, <code>fetch: ['books.publisher': JoinType.LEFT], sort: 'books.publisher.name'</code> keeps an author without books, and books without a publisher, even with <code>grails.gorm.leftJoinAssociationSort</code> disabled. Explicit intermediate join types, replacement fetch modes and association criteria keep their existing precedence. Paged collection sorts load the complete collection separately rather than initializing it from limited joined rows.</p>
 </li>
 <li>
-<p>When <code>max</code> or a positive <code>offset</code> pages the query, collections on a requested join path are loaded separately when accessed. Fetching them from the limited joined rows would leave the session with incomplete collections. The requested join type still restricts the root instances and their count.</p>
+<p>When <code>max</code> or a positive <code>offset</code> pages a where query, detached criteria, dynamic finder or criteria-builder query, collections on a requested join path are loaded separately when accessed. Fetching them from the limited joined rows would leave the session with incomplete collections. The requested join type still restricts the root instances and their count.</p>
 </li>
 <li>
-<p>For a collection joined only by that request, pagination now applies to root instances rather than joined collection rows, so a page can contain more distinct instances than before, up to <code>max</code>. For example, <code>Author.where { &#8230;&#8203; }.list(fetch: [books: JoinType.LEFT], max: 2, sort: 'name')</code> can now return two authors where it previously returned only the first author&#8217;s joined rows. The fetch mode <code>'join'</code>, including <code>join('books')</code> without a type, still pages joined rows and can load an incomplete collection, as before. <code>JoinType.LEFT</code> and <code>'join'</code> therefore preserve the same unrestricted root selection but no longer necessarily return the same page.</p>
+<p>Static <code>list</code> fetches collections differently: <code>Author.list(max: 2, fetch: [books: 'join'])</code>, also with a join type or a nested collection path, fetches all matching SQL rows and applies pagination in memory. Hibernate logs <code>HHH000104</code>. Previously the database limited joined rows and the collection was not fetched. For large result sets, avoid collection fetches in a paged static <code>list</code>, or use a paged where query and load the collection separately.</p>
+</li>
+<li>
+<p>In a static <code>list</code>, a sort by an association fetched with <code>'join'</code> or <code>'eager'</code> now reuses that fetch&#8217;s left join, even with <code>grails.gorm.leftJoinAssociationSort</code> disabled. <code>Book.list(sort: 'author.name', fetch: [author: 'join'])</code> therefore also keeps books without an author. Request <code>JoinType.INNER</code> to retain the old root selection.</p>
+</li>
+<li>
+<p>The static-list right-join limitation differs between the Hibernate modules: Hibernate 5 applies <code>JoinType.RIGHT</code> as <code>INNER</code>, while Hibernate 7 retains a <code>null</code> row for each unmatched associated instance. Use an explicit inner join when the same result is required from both modules.</p>
+</li>
+<li>
+<p>In a where query, detached criteria, dynamic finder or criteria-builder query, pagination now applies to root instances rather than joined collection rows when the collection is joined only by the typed fetch request. A page can contain more distinct instances than before, up to <code>max</code>. For example, <code>Author.where { &#8230;&#8203; }.list(fetch: [books: JoinType.LEFT], max: 2, sort: 'name')</code> can now return two authors where it previously returned only the first author&#8217;s joined rows. In these APIs the fetch mode <code>'join'</code>, including <code>join('books')</code> without a type, still pages joined rows and can load an incomplete collection, as before. <code>JoinType.LEFT</code> and <code>'join'</code> therefore preserve the same unrestricted root selection but no longer necessarily return the same page.</p>
 </li>
 <li>
 <p>On data services, this applies to methods that query by their parameters, such as <code>Book find(String title)</code>. Methods named as dynamic finders, such as <code>findByTitle</code> and <code>findAllByTitleLike</code>, still treat <code>@Join</code> as a fetch mode and do not apply its join type.</p>
@@ -10548,6 +10641,9 @@ Dropping it changes the memory layout, and from JDK 27 compressed class pointers
 </li>
 <li>
 <p>A join type for a nested association is requested by its path. <code>join('author.publisher', JoinType.LEFT)</code> is now used for the join that criteria on <code>author.publisher</code> make, which was an inner join whatever was requested. A join type requested for an association of the queried class, such as <code>publisher</code>, is no longer used for a nested association of the same name.</p>
+</li>
+<li>
+<p><code>list</code> with <code>'join'</code> or <code>'eager'</code> in its <code>fetch</code> argument, as in <code>Book.list(fetch: [author: 'join'])</code>, now fetches the association with an outer join and returns every instance, as a where query and a dynamic finder do. It joined the association with an inner join and did not fetch it, so it left out the instances whose association is <code>null</code> or whose collection is empty, and returned an instance once for each element of a collection. <code>list</code> now returns each instance once, and the <code>totalCount</code> of a paged list counts each instance once. To leave out those instances, as before, request <code>JoinType.INNER</code> in the <code>fetch</code> argument, which fetches the association as well.</p>
 </li>
 <li>
 <p>In a criteria query, <code>join('author', JoinType.INNER)</code> fetched the association with an outer join, and a <code>JoinType</code> in the <code>fetch</code> argument of <code>list</code>, as in <code>Book.createCriteria().list(fetch: [author: JoinType.INNER]) { &#8230;&#8203; }</code>, did not fetch the association at all. Both now use the requested type, including for an association block or a declared alias, regardless of whether <code>join</code> appears before or after the block. A requested left join also keeps books without an author when another branch of an <code>or</code> matches them, or when the query sorts by the author. Without pagination the association is fetched; with pagination, collections load separately as described above.</p>
@@ -10602,6 +10698,64 @@ enum, so the column is made as long as the longest name, and no value of the enu
 <p>With <code>hibernate.jpa.compliance.proxy</code> enabled, <code>Hibernate.isInitialized()</code>, asking an uninitialized proxy for its metaclass and <code>ProxyHandler.getIdentifier()</code> initialized the proxy with Hibernate 5, and with Hibernate 7 the proxy overflowed the stack. None of them initializes the proxy now. Reading the identifier through the proxy, with <code>getId()</code>, the <code>id</code> property or <code>ident()</code>, still initializes it under that setting, as JPA requires.</p>
 </li>
 </ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_gselect_separates_the_data_attributes_of_its_options"><code>&lt;g:select&gt;</code> separates the data attributes of its options</h4>
+<div class="paragraph">
+<p><code>&lt;g:select&gt;</code> now writes a space between the <code>data-*</code> attributes that <code>dataAttrs</code> adds to an option, and between the last of them and <code>selected</code> or <code>disabled</code>. Previously they ran together, as in <code>data-name="Foo"data-id="1"</code>, which is not valid HTML. Browsers read every attribute anyway, so pages behave as before, but a parser that reads the page as XML rejects it. An option with a single data attribute and neither <code>selected</code> nor <code>disabled</code> is written as before. Tests that compare the rendered markup of the other options need the space.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_role_hierarchy_line_written_without_spaces_around_now_grants_its_roles">A role hierarchy line written without spaces around <code>&gt;</code> now grants its roles</h4>
+<div class="paragraph">
+<p>As of Grails 8.0.1, and 7.0.18 on the 7.0.x line, the Spring Security plugin reads a role hierarchy line in which no <code>&gt;</code> has a space on each side, such as <code>ROLE_ADMIN&gt;ROLE_USER</code>, the same as <code>ROLE_ADMIN &gt; ROLE_USER</code>, both in <code>grails.plugin.springsecurity.roleHierarchy</code> and in the entries of the class named by <code>grails.plugin.springsecurity.roleHierarchyEntryClassName</code> (issue <a href="https://github.com/apache/grails-core/issues/15892">#15892</a>). Before, Spring Security ignored such a line without a message, so the role on the left did not get the role on the right.</p>
+</div>
+<div class="paragraph">
+<p>This widens what users can do: a user with the role on the left now also has the roles on the right of each such line, at startup and when the hierarchy is reloaded. Before upgrading, check every line and entry of your role hierarchy in which no <code>&gt;</code> has a space on each side, and remove any assignment you do not want granted. A line that has a <code>&gt;</code> with a space on each side is read as before, so a <code>&gt;</code> inside a role name stays part of the name there.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_json_number_of_more_than_1000_characters_is_parsed_as_a_string">A JSON number of more than 1,000 characters is parsed as a string</h4>
+<div class="paragraph">
+<p><code>request.JSON</code>, <code>JSON.parse</code> and the <code>JSONObject</code> and <code>JSONArray</code> constructors that take a <code>String</code> no longer convert an
+unquoted value of more than 1,000 characters to a number. Such a value is kept as a <code>String</code>, as a value that isn&#8217;t a
+number is. Previously it was converted to a number, usually a <code>BigInteger</code> or a <code>BigDecimal</code>. An application that reads
+numbers that long can convert the <code>String</code> with <code>new BigDecimal(value)</code> or <code>new BigInteger(value)</code>. Numbers of up to
+1,000 characters are converted as before.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_text_of_more_than_1000_characters_is_not_bound_to_a_bigdecimal_biginteger_or_number_property">A text of more than 1,000 characters is not bound to a BigDecimal, BigInteger or Number property</h4>
+<div class="paragraph">
+<p>Data binding no longer converts a text of more than 1,000 characters, such as a form field or a quoted value in a JSON
+request body, to a <code>BigDecimal</code>, a <code>BigInteger</code> or a <code>Number</code>. A property of one of these types, or a list or an array of
+one of them, that is given such a text gets a type mismatch error instead, as it does for a text that is not a number.
+Previously such a text was converted. The same holds when the text is one value of a repeated form field or one element
+of a JSON array: a property of one of these types gets the error even where it was previously given another of the
+values, such as the first value of a repeated field. Texts of up to 1,000 characters are converted as before, and so is a
+text bound to an array whose parts separated by commas have at most 1,000 characters each, such as a list of numbers in
+one form field. A property of another type, such as a <code>String</code>, is bound as before.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_number_with_a_scale_beyond_1000_is_not_bound">A number with a scale beyond 1,000 is not bound</h4>
+<div class="paragraph">
+<p>Data binding no longer binds a <code>BigDecimal</code> whose scale is beyond 1,000 either way, such as the value of the JSON number
+<code>1e-1001</code> (scale 1,001) or <code>1e1001</code> (scale -1,001), to a property of any type, nor a list, an array or a map that holds
+one at any depth, such as the list <code>[{"id": 1e-1001}]</code>. The property gets a type mismatch error instead, as it does for
+a value that cannot be converted. Previously such a number was bound, or converted to the type of the property. A domain
+class action argument whose request body has such a number as its <code>id</code> is not looked up either, and is <code>null</code>, as when the
+lookup fails. Numbers with a scale of up to 1,000 either way are bound and looked up as before.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_closure_passed_to_tmpl_render_or_tmpl_inline_in_a_json_view_writes_to_the_json_delegate">A Closure Passed to <code>tmpl.render</code> or <code>tmpl.inline</code> in a JSON View Writes to the JSON Delegate</h4>
+<div class="paragraph">
+<p>In a statically compiled JSON view, the default, a closure passed to <code>tmpl.render</code> or <code>tmpl.inline</code> is now checked against the JSON delegate, as one passed to <code>g.render</code> or <code>g.inline</code> already was. <code>json tmpl.render(book) { delegate.call('extra', true) }</code> failed to compile, and the same call in a closure passed to <code>tmpl.inline</code> failed with a cast error when the view was rendered. Both now write <code>"extra":true</code>.</p>
+</div>
+<div class="paragraph">
+<p>One result changes: <code>tmpl.render(book) { call('extra', true) }</code>, without <code>delegate.</code>, wrote a field named <code>call</code> that held the arguments, <code>"call":["extra",true]</code>. It now writes <code>"extra":true</code>, as <code>g.render(book) { call('extra', true) }</code> does. Search the JSON views for <code>call(</code> in a closure passed to <code>tmpl.render</code>. To keep writing a field named <code>call</code>, name it: <code>call('call', ['extra', true])</code> writes <code>"call":["extra",true]</code>. No setting keeps the old output, which contradicted what <code>call(name, value)</code> asks for.</p>
 </div>
 </div>
 </div>
@@ -14084,6 +14238,34 @@ with dispatch lets a request reach a controller without its interceptors or rest
 </div>
 </div>
 <div class="sect3">
+<h4 id="_order_in_a_criteria_query_sorts_by_a_property_of_an_association"><code>order</code> in a criteria query sorts by a property of an association</h4>
+<div class="paragraph">
+<p>With GORM for Hibernate, <code>order</code> in a criteria query, as in <code>Book.createCriteria().list { order('author.name') }</code>, can now sort by a property of an association, also by a path through more than one association. It failed before, except when it was passed a <code>Query.Order</code>, which sorted by a property of the queried class instead. The association is joined as it is for the other sorts: with an inner join, which leaves out the instances whose association is <code>null</code>, or with a left join when the <code>grails.gorm.leftJoinAssociationSort</code> setting is enabled.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Inside the criteria of an association, as in <code>author { order(Query.Order.asc('name')) }</code>, an <code>order</code> that is passed a <code>Query.Order</code> now sorts by the property of that association, as an <code>order</code> by a property name does. It sorted by the property of the queried class that has the same name.</p>
+</li>
+<li>
+<p>An explicit <code>JoinType.LEFT</code> for a collection is also kept by <code>order</code> and the <code>sort</code> argument, including a sort map. For example, <code>Author.createCriteria().list(sort: 'books.title', fetch: [books: JoinType.LEFT]) { }</code> now retains authors without books, in both setting modes. The collection sort still returns a row per element, and a page limits those joined rows. On a paged query the collection loads separately with all its elements; an unpaged query fetches it.</p>
+</li>
+<li>
+<p>A nested LEFT request also keeps intermediate joins made only for the criteria sort outer. For example, a LEFT request for <code>books.publisher</code> keeps an author without books when ordering by <code>books.publisher.name</code> or by <code>books.title</code>, with <code>order</code> or a string or map <code>sort</code> argument. An explicit type or replacement fetch mode on <code>books</code>, and a join used by association criteria, retain precedence. Limited collection sorts still load complete collections separately.</p>
+</li>
+<li>
+<p>A loading mode alone, such as <code>fetch: [books: 'select']</code>, does not override that implied left join. The same holds for <code>'join'</code>, <code>'lazy'</code>, <code>'eager'</code> and the criteria <code>select</code>, <code>join</code> and <code>fetchMode</code> methods. A replacement fetch mode retains precedence only when it replaces a requested join type. If the sort and request take different paths through the same association, such as sorting by <code>books.author.name</code> while requesting LEFT for <code>books.publisher</code>, only their shared association is implied LEFT; the other joins still follow their explicit types or <code>grails.gorm.leftJoinAssociationSort</code>.</p>
+</li>
+<li>
+<p>The <code>sort</code> argument of the <code>list</code> of a criteria query can also start with an alias that the criteria give an association, as in <code>Book.createCriteria().list(sort: 'a.name', max: 10) { createAlias('author', 'a') }</code>. Such a sort was ignored, and failed with a <code>ClassCastException</code> when it was an entry of a <code>Map</code> of sort properties.</p>
+</li>
+<li>
+<p>When the path continues through another association, such as <code>sort: 'a.publisher.name'</code>, applying the formerly ignored sort can leave out books whose author has no publisher. The new join is inner unless <code>grails.gorm.leftJoinAssociationSort</code> is enabled or the query requests a left join for that path. Remove the sort to retain the former unsorted rows, or enable the setting to retain those rows while sorting them.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_a_join_type_requested_for_an_association_is_always_applied">A join type requested for an association is always applied</h4>
 <div class="paragraph">
 <p>With GORM for Hibernate, a where query, a detached criteria, a dynamic finder or a criteria query can request the type of the join of an association, with the <code>fetch</code> argument, as in <code>Book.where { &#8230;&#8203; }.list(fetch: [author: JoinType.INNER])</code>, with <code>join('author', JoinType.INNER)</code>, or, on a data service method that queries by its parameters, such as <code>Book find(String title)</code>, with <code>@Join(value = 'author', type = JoinType.INNER)</code>. In a where query, a detached criteria and a dynamic finder, the requested join type was only used when the query also had criteria on the association, and a criteria query never used it. The association was otherwise fetched with an outer join, whatever join type was requested, so the query also returned the instances whose association is <code>null</code>. As of Grails 7.0.18, a requested join type other than <code>JoinType.LEFT</code> is applied whether or not anything else in the query uses the association.</p>
@@ -14103,7 +14285,16 @@ with dispatch lets a request reach a controller without its interceptors or rest
 <p><code>updateAll</code> and <code>deleteAll</code> apply the join type that the where query or the detached criteria requests too, so they leave out the instances that the join type leaves out of <code>list</code>: <code>Book.where { title ==~ 'Draft%' }.join('author', JoinType.INNER).deleteAll()</code> no longer deletes the drafts without an author. To update or delete those as well, as before, do not request a join type for the association, or request <code>JoinType.LEFT</code>. A sort is not applied to an update or a delete: while <code>grails.gorm.leftJoinAssociationSort</code> is off, a sort by a property of an association leaves the instances whose association is <code>null</code> out of <code>list</code>, and <code>updateAll</code> and <code>deleteAll</code> still change them. MySQL, and MariaDB before version 10.3, do not allow an update or a delete to select from the table that it modifies. With a MySQL dialect, or a MariaDB dialect older than <code>MariaDB103Dialect</code>, <code>updateAll</code> and <code>deleteAll</code> therefore select the identifiers of the instances first, and then update or delete the instances with those identifiers, when the join type is requested for a path that leads back to the queried class, such as the <code>parent</code> of a category, or that starts with a collection of a basic type.</p>
 </li>
 <li>
-<p>A join type requested for a path through more than one association, such as <code>fetch: ['author.publisher': JoinType.INNER]</code>, was ignored unless the query had criteria on the path. Every association on the path is now joined and fetched, with the requested join type for the last one, so <code>JoinType.INNER</code> leaves out the instances without an author as well as those whose author has no publisher. When the path passes through a collection, such as <code>books</code> in <code>fetch: ['books.publisher': JoinType.INNER]</code>, the query is restricted to the instances for which the join returns a row, and counts each of them once. The collection and the other associations on the path are fetched as well, with outer joins, so the collection holds all of its elements, also the books without a publisher: a join type decides which instances a query returns, and never leaves elements out of a fetched collection. A where query and a dynamic finder return each author once, and a criteria query returns an author once for each of the books that it fetches. A <code>JoinType.LEFT</code> requested for such a path, as in <code>fetch: ['books.publisher': JoinType.LEFT]</code>, now fetches the associations on the path as well: it fetched none of them.</p>
+<p>A join type requested for a path through more than one association, such as <code>fetch: ['author.publisher': JoinType.INNER]</code>, was ignored unless the query had criteria on the path. Every association on the path is now joined and fetched, with the requested join type for the last one, so <code>JoinType.INNER</code> leaves out the instances without an author as well as those whose author has no publisher. When the path passes through a collection, such as <code>books</code> in <code>fetch: ['books.publisher': JoinType.INNER]</code>, the query is restricted to the instances for which the join returns a row, and counts each of them once. The collection and the other associations on the path are fetched as well, with outer joins, so the collection holds all of its elements, also the books without a publisher: a join type decides which instances a query returns, and never leaves elements out of a fetched collection. A where query, a dynamic finder and a query by example with a typed collection fetch return each author once. An unpaged criteria query returns an author once for each fetched book. A <code>JoinType.LEFT</code> requested for such a path, as in <code>fetch: ['books.publisher': JoinType.LEFT]</code>, now fetches the associations on the path as well: it fetched none of them.</p>
+</li>
+<li>
+<p><code>list</code>, <code>findWhere</code>, <code>findAllWhere</code>, and <code>find</code> and <code>findAll</code> with an example, now apply a join type in their <code>fetch</code> argument, as in <code>Book.list(fetch: [author: JoinType.INNER])</code>. They ignored it and returned the books without an author, and <code>list</code> did not fetch the association. <code>list</code> now fetches it with the requested join type, and returns each instance once when it fetches a collection, as in <code>Author.list(fetch: [books: JoinType.INNER])</code>. Hibernate does not support right joins in the criteria queries that <code>list</code> runs, so <code>list</code> applies <code>JoinType.RIGHT</code> like <code>JoinType.INNER</code>.</p>
+</li>
+<li>
+<p><code>findWhere</code>, <code>findAllWhere</code>, and <code>find</code> and <code>findAll</code> with an example also keep an explicitly requested left collection join when sorting by that collection. With <code>fetch: [books: JoinType.LEFT], sort: 'books.title'</code>, an otherwise matching author without books is now returned, in both setting modes. This includes intermediate collections of a nested left-join path: <code>fetch: ['books.publisher': JoinType.LEFT], sort: 'books.publisher.name'</code> keeps authors without books and books without a publisher. An explicit intermediate <code>JoinType.INNER</code> still restricts the results. A query limited by <code>max</code>, <code>offset</code>, or a single-result finder loads the collection separately to keep all its elements. <code>findAll</code> with an example returns distinct roots when its <code>fetch</code> argument requests a <code>JoinType</code> for a collection or a path through one, as <code>findAllWhere</code> does. This applies with and without pagination and with either compatibility setting. A collection sort still pages joined rows before removing duplicates from each page; it does not promise distinct roots across pages. Plain <code>'join'</code> and <code>'eager'</code> collection fetches on example queries retain their legacy repeated roots, including when another, to-one fetch requests a join type.</p>
+</li>
+<li>
+<p>Pagination also keeps complete collections for <code>findWhere</code>, <code>findAllWhere</code>, and <code>find</code> and <code>findAll</code> with an example when there is no association sort. For example, <code>Author.findAll(new Author(), [max: 1, sort: 'id', fetch: [books: JoinType.LEFT]])</code> returns the first author and loads all of that author&#8217;s books separately when accessed. When only the typed fetch request uses the collection, <code>max</code> and <code>offset</code> apply to root instances rather than joined collection rows. This includes nested typed fetch paths and a query with only <code>offset</code>; a sort or criterion on the collection can still make the page count joined rows.</p>
 </li>
 <li>
 <p>Bulk operations also apply join types requested inside a subquery, including a subquery in an <code>or</code> or <code>and</code> block. They first select the matching root identifiers with the query&#8217;s join restrictions and tenant filters, then update or delete those identifiers in batches. A bidirectional collection is correlated through its owning property so the tenant filter remains bound. Criteria on an association that already failed in bulk operations remain unsupported.</p>
@@ -14115,10 +14306,19 @@ with dispatch lets a request reach a controller without its interceptors or rest
 <p>Sorting a where query, detached criteria or dynamic finder through a nested <code>JoinType.LEFT</code> request also keeps intermediate associations outer when only the sort uses them. For example, <code>fetch: ['books.publisher': JoinType.LEFT], sort: 'books.publisher.name'</code> keeps an author without books, and books without a publisher, even with <code>grails.gorm.leftJoinAssociationSort</code> disabled. Explicit intermediate join types, replacement fetch modes and association criteria keep their existing precedence. Paged collection sorts load the complete collection separately rather than initializing it from limited joined rows.</p>
 </li>
 <li>
-<p>When <code>max</code> or a positive <code>offset</code> pages the query, collections on a requested join path are loaded separately when accessed. Fetching them from the limited joined rows would leave the session with incomplete collections. The requested join type still restricts the root instances and their count.</p>
+<p>When <code>max</code> or a positive <code>offset</code> pages a where query, detached criteria, dynamic finder or criteria-builder query, collections on a requested join path are loaded separately when accessed. Fetching them from the limited joined rows would leave the session with incomplete collections. The requested join type still restricts the root instances and their count.</p>
 </li>
 <li>
-<p>For a collection joined only by that request, pagination now applies to root instances rather than joined collection rows, so a page can contain more distinct instances than before, up to <code>max</code>. For example, <code>Author.where { &#8230;&#8203; }.list(fetch: [books: JoinType.LEFT], max: 2, sort: 'name')</code> can now return two authors where it previously returned only the first author&#8217;s joined rows. The fetch mode <code>'join'</code>, including <code>join('books')</code> without a type, still pages joined rows and can load an incomplete collection, as before. <code>JoinType.LEFT</code> and <code>'join'</code> therefore preserve the same unrestricted root selection but no longer necessarily return the same page.</p>
+<p>Static <code>list</code> fetches collections differently: <code>Author.list(max: 2, fetch: [books: 'join'])</code>, also with a join type or a nested collection path, fetches all matching SQL rows and applies pagination in memory. Hibernate logs <code>HHH000104</code>. Previously the database limited joined rows and the collection was not fetched. For large result sets, avoid collection fetches in a paged static <code>list</code>, or use a paged where query and load the collection separately.</p>
+</li>
+<li>
+<p>In a static <code>list</code>, a sort by an association fetched with <code>'join'</code> or <code>'eager'</code> now reuses that fetch&#8217;s left join, even with <code>grails.gorm.leftJoinAssociationSort</code> disabled. <code>Book.list(sort: 'author.name', fetch: [author: 'join'])</code> therefore also keeps books without an author. Request <code>JoinType.INNER</code> to retain the old root selection.</p>
+</li>
+<li>
+<p>The static-list right-join limitation differs between the Hibernate modules: Hibernate 5 applies <code>JoinType.RIGHT</code> as <code>INNER</code>, while Hibernate 7 retains a <code>null</code> row for each unmatched associated instance. Use an explicit inner join when the same result is required from both modules.</p>
+</li>
+<li>
+<p>In a where query, detached criteria, dynamic finder or criteria-builder query, pagination now applies to root instances rather than joined collection rows when the collection is joined only by the typed fetch request. A page can contain more distinct instances than before, up to <code>max</code>. For example, <code>Author.where { &#8230;&#8203; }.list(fetch: [books: JoinType.LEFT], max: 2, sort: 'name')</code> can now return two authors where it previously returned only the first author&#8217;s joined rows. In these APIs the fetch mode <code>'join'</code>, including <code>join('books')</code> without a type, still pages joined rows and can load an incomplete collection, as before. <code>JoinType.LEFT</code> and <code>'join'</code> therefore preserve the same unrestricted root selection but no longer necessarily return the same page.</p>
 </li>
 <li>
 <p>On data services, this applies to methods that query by their parameters, such as <code>Book find(String title)</code>. Methods named as dynamic finders, such as <code>findByTitle</code> and <code>findAllByTitleLike</code>, still treat <code>@Join</code> as a fetch mode and do not apply its join type.</p>
@@ -14141,6 +14341,9 @@ with dispatch lets a request reach a controller without its interceptors or rest
 </li>
 <li>
 <p>A join type for a nested association is requested by its path. <code>join('author.publisher', JoinType.LEFT)</code> is now used for the join that criteria on <code>author.publisher</code> make, which was an inner join whatever was requested. A join type requested for an association of the queried class, such as <code>publisher</code>, is no longer used for a nested association of the same name.</p>
+</li>
+<li>
+<p><code>list</code> with <code>'join'</code> or <code>'eager'</code> in its <code>fetch</code> argument, as in <code>Book.list(fetch: [author: 'join'])</code>, now fetches the association with an outer join and returns every instance, as a where query and a dynamic finder do. It joined the association with an inner join and did not fetch it, so it left out the instances whose association is <code>null</code> or whose collection is empty, and returned an instance once for each element of a collection. <code>list</code> now returns each instance once, and the <code>totalCount</code> of a paged list counts each instance once. To leave out those instances, as before, request <code>JoinType.INNER</code> in the <code>fetch</code> argument, which fetches the association as well.</p>
 </li>
 <li>
 <p>In a criteria query, <code>join('author', JoinType.INNER)</code> fetched the association with an outer join, and a <code>JoinType</code> in the <code>fetch</code> argument of <code>list</code>, as in <code>Book.createCriteria().list(fetch: [author: JoinType.INNER]) { &#8230;&#8203; }</code>, did not fetch the association at all. Both now use the requested type, including for an association block or a declared alias, regardless of whether <code>join</code> appears before or after the block. A requested left join also keeps books without an author when another branch of an <code>or</code> matches them, or when the query sorts by the author. Without pagination the association is fetched; with pagination, collections load separately as described above.</p>
@@ -14222,6 +14425,12 @@ with dispatch lets a request reach a controller without its interceptors or rest
 </div>
 </div>
 <div class="sect3">
+<h4 id="_gselect_separates_the_data_attributes_of_its_options"><code>&lt;g:select&gt;</code> separates the data attributes of its options</h4>
+<div class="paragraph">
+<p><code>&lt;g:select&gt;</code> now writes a space between the <code>data-*</code> attributes that <code>dataAttrs</code> adds to an option, and between the last of them and <code>selected</code> or <code>disabled</code>. Previously they ran together, as in <code>data-name="Foo"data-id="1"</code>, which is not valid HTML. Browsers read every attribute anyway, so pages behave as before, but a parser that reads the page as XML rejects it. An option with a single data attribute and neither <code>selected</code> nor <code>disabled</code> is written as before. Tests that compare the rendered markup of the other options need the space.</p>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_an_enum_stored_as_a_string_takes_the_length_of_its_maxsize_constraint">An enum stored as a string takes the length of its maxSize constraint</h4>
 <div class="paragraph">
 <p>With Hibernate 5, an enum property stored as a string ignored a <code>maxSize</code> constraint, so its column was always
@@ -14231,6 +14440,49 @@ only shows in a schema that Hibernate creates: an application that manages its s
 keeps the columns it has, and <code>hbm2ddl.auto: update</code> does not change an existing column.
 The one difference from a <code>String</code> property is a <code>maxSize</code> shorter than the longest constant name: <code>maxSize</code> does not validate an
 enum, so the column is made as long as the longest name, and no value of the enum fails at the database.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_role_hierarchy_line_written_without_spaces_around_now_grants_its_roles">A role hierarchy line written without spaces around <code>&gt;</code> now grants its roles</h4>
+<div class="paragraph">
+<p>As of Grails 7.0.18, the Spring Security plugin reads a role hierarchy line in which no <code>&gt;</code> has a space on each side, such as <code>ROLE_ADMIN&gt;ROLE_USER</code>, the same as <code>ROLE_ADMIN &gt; ROLE_USER</code>, both in <code>grails.plugin.springsecurity.roleHierarchy</code> and in the entries of the class named by <code>grails.plugin.springsecurity.roleHierarchyEntryClassName</code> (issue <a href="https://github.com/apache/grails-core/issues/15892">#15892</a>). Before, Spring Security ignored such a line without a message, so the role on the left did not get the role on the right.</p>
+</div>
+<div class="paragraph">
+<p>This widens what users can do: a user with the role on the left now also has the roles on the right of each such line, at startup and when the hierarchy is reloaded. Before upgrading, check every line and entry of your role hierarchy in which no <code>&gt;</code> has a space on each side, and remove any assignment you do not want granted. A line that has a <code>&gt;</code> with a space on each side is read as before, so a <code>&gt;</code> inside a role name stays part of the name there.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_json_number_of_more_than_1000_characters_is_parsed_as_a_string">A JSON number of more than 1,000 characters is parsed as a string</h4>
+<div class="paragraph">
+<p><code>request.JSON</code>, <code>JSON.parse</code> and the <code>JSONObject</code> and <code>JSONArray</code> constructors that take a <code>String</code> no longer convert an
+unquoted value of more than 1,000 characters to a number. Such a value is kept as a <code>String</code>, as a value that isn&#8217;t a
+number is. Previously it was converted to a number, usually a <code>BigInteger</code> or a <code>BigDecimal</code>. An application that reads
+numbers that long can convert the <code>String</code> with <code>new BigDecimal(value)</code> or <code>new BigInteger(value)</code>. Numbers of up to
+1,000 characters are converted as before.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_text_of_more_than_1000_characters_is_not_bound_to_a_bigdecimal_biginteger_or_number_property">A text of more than 1,000 characters is not bound to a BigDecimal, BigInteger or Number property</h4>
+<div class="paragraph">
+<p>Data binding no longer converts a text of more than 1,000 characters, such as a form field or a quoted value in a JSON
+request body, to a <code>BigDecimal</code>, a <code>BigInteger</code> or a <code>Number</code>. A property of one of these types, or a list or an array of
+one of them, that is given such a text gets a type mismatch error instead, as it does for a text that is not a number.
+Previously such a text was converted. The same holds when the text is one value of a repeated form field or one element
+of a JSON array: a property of one of these types gets the error even where it was previously given another of the
+values, such as the first value of a repeated field. Texts of up to 1,000 characters are converted as before, and so is a
+text bound to an array whose parts separated by commas have at most 1,000 characters each, such as a list of numbers in
+one form field. A property of another type, such as a <code>String</code>, is bound as before.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_number_with_a_scale_beyond_1000_is_not_bound">A number with a scale beyond 1,000 is not bound</h4>
+<div class="paragraph">
+<p>Data binding no longer binds a <code>BigDecimal</code> whose scale is beyond 1,000 either way, such as the value of the JSON number
+<code>1e-1001</code> (scale 1,001) or <code>1e1001</code> (scale -1,001), to a property of any type, nor a list, an array or a map that holds
+one at any depth, such as the list <code>[{"id": 1e-1001}]</code>. The property gets a type mismatch error instead, as it does for
+a value that cannot be converted. Previously such a number was bound, or converted to the type of the property. A domain
+class action argument whose request body has such a number as its <code>id</code> is not looked up either, and is <code>null</code>, as when the
+lookup fails. Numbers with a scale of up to 1,000 either way are bound and looked up as before.</p>
 </div>
 </div>
 </div>
@@ -24246,6 +24498,9 @@ grails.databinding.autoGrowCollectionLimit = <span class="integer">128</span>
 </div>
 </div>
 <div class="paragraph">
+<p>A text of more than 1,000 characters, such as a form field or a quoted value in a JSON request body, is not converted to a <code>BigDecimal</code>, a <code>BigInteger</code> or a <code>Number</code> property, or to an array of one of these types, either. The property gets a type mismatch error, as it does for a text that is not a number. This also holds when the text is one value of a repeated form field or one element of a JSON array, even where the property would have been given another of the values, and, for an array property, when it is one part of a text whose parts are separated by commas. Shorter texts are converted as before.</p>
+</div>
+<div class="paragraph">
 <p>Although we have not yet covered error codes (for more information see the section on <a href="validation.html">validation</a>), for type conversion errors you would want a message from the <code>grails-app/i18n/messages.properties</code> file to use for the error. You can use a generic error message handler such as:</p>
 </div>
 <div class="listingblock">
@@ -24260,6 +24515,9 @@ grails.databinding.autoGrowCollectionLimit = <span class="integer">128</span>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy">typeMismatch.Book.publisherURL=The publisher <span class="predefined-type">URL</span> you specified is not a valid <span class="predefined-type">URL</span></code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>A number whose <code>BigDecimal</code> scale is beyond 1,000 either way, such as <code>1e-1001</code> (scale 1,001) or <code>1e1001</code> (scale -1,001) in a JSON request body, is not bound to a property of any type either, and neither is a list, an array or a map that holds one at any depth, such as the list <code>[{"id": 1e-1001}]</code>. The property gets a type mismatch error, as for <code>a-bad-url</code> above. Nor is a domain class instance looked up by such a number: a domain class action argument whose request body has one as its <code>id</code> is <code>null</code>, as when the lookup fails.</p>
 </div>
 </div>
 <div class="sect3">
@@ -52769,6 +53027,9 @@ grails.plugin.springsecurity.failureHandler.exceptionMappings = [
    ROLE_FINANCE_ADMIN &gt; ROLE_ADMIN
 </span><span class="delimiter">'''</span></span></code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>Write one assignment on each line. The spaces around the <code>&gt;</code> operator are optional: <code>ROLE_ADMIN&gt;ROLE_USER</code> and <code>ROLE_ADMIN &gt; ROLE_USER</code> are the same assignment. In a line where a <code>&gt;</code> has a space on each side, only the <code>&gt;</code> signs written that way separate roles, and any other <code>&gt;</code> is part of a role name, as in <code>ROLE_ADMIN &gt; ROLE_REPORTS&gt;READ</code>.</p>
 </div>
 <div class="paragraph">
 <p>Then you can simplify your mappings by specifying only the roles that are required:</p>

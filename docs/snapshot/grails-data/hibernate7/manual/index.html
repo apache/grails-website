@@ -4512,6 +4512,9 @@ Person p = bartQuery.find()</code></pre>
 <p>The path can go through more than one association, such as <code>owner.employer.name</code>, where both <code>owner</code> and <code>employer</code> are associations.</p>
 </div>
 <div class="paragraph">
+<p>An association that is joined only for the sort is joined with an inner join, so a sort by <code>owner.lastName</code> leaves out the pets that have no owner. With the <code>grails.gorm.leftJoinAssociationSort</code> setting enabled, a sort by an association to a single instance does not change which rows a query returns: the association is joined with a left join, so the sort keeps the pets that have no owner. Whether they come first or last depends on how the database sorts nulls. A sort by a property of a collection, and by an association after a collection on the sort path, still joins with an inner join, with or without the setting, so it leaves out the instances whose collection is empty. If the query requests a join type for the association, for example with <code>fetch: [owner: JoinType.INNER]</code>, the sort uses that join type instead. An inner join that is requested for an association to a single instance also applies to <code>count()</code> and to the <code>totalCount</code> of a paged list, so they count the rows that the list returns.</p>
+</div>
+<div class="paragraph">
 <p>You can also define an explicit alias for an association by declaring a variable in the <code>where</code> query, and sort by the alias:</p>
 </div>
 <div class="listingblock">
@@ -4993,6 +4996,12 @@ def results = c.list {
 </div>
 <div class="paragraph">
 <p>An unused entity alias inside an association block still creates its requested join in that association&#8217;s scope. For example, <code>likes { createAlias('tag', 't') }</code> excludes likes with no tag, even without a restriction on <code>t</code>. Using join type <code>1</code> retains those likes. These join semantics also apply to counts and paginated totals.</p>
+</div>
+<div class="paragraph">
+<p>An <code>order</code> inside an association block of a criteria query sorts the query by a property of that association, through the join of the block, as in <code>favorite { order('label') }</code>, also when the block is inside <code>and</code>, <code>or</code> or <code>not</code>. The orders of a query apply in the order in which they are declared, inside a block or outside it. An <code>order</code> that names no property fails with an <code>IllegalArgumentException</code>, inside an association block or outside it.</p>
+</div>
+<div class="paragraph">
+<p><code>listDistinct</code> selects distinct entities and can be ordered by a property of an association, inside an association block or not. The entities are then made distinct after they are read, so a limit set with <code>maxResults</code> counts the rows of the join.</p>
 </div>
 <div class="sect4">
 <h5 id="_collection_aliases">Collection Aliases</h5>
