@@ -6764,6 +6764,24 @@ for template renders:</p>
 </div>
 </div>
 <div class="sect3">
+<h4 id="_bulk_deleteall_and_updateall_reject_max_and_offset">Bulk deleteAll and updateAll Reject max and offset</h4>
+<div class="paragraph">
+<p>With Hibernate 7, <code>deleteAll()</code> and <code>updateAll(Map)</code> on a <code>where</code> query or a <code>DetachedCriteria</code> run one <code>delete</code> or <code>update</code> statement. The statement has no row limit, so a query that carries <code>max</code> or an <code>offset</code> other than 0 used to write to every matching row: <code>Person.where { age &gt; 18 }.max(2).deleteAll()</code> deleted all of them (issue <a href="https://github.com/apache/grails-core/issues/16805">#16805</a>). <code>deleteAll()</code> and <code>updateAll(Map)</code> now throw an <code>InvalidDataAccessResourceUsageException</code> that names the <code>max</code> or <code>offset</code> value, and write nothing. An <code>offset(0)</code> skips no rows, so a query that has only that still writes its matching rows, as before.</p>
+</div>
+<div class="paragraph">
+<p>A unit test on the in-memory datastore, such as one that implements <code>DataTest</code> or <code>DomainUnitTest</code>, does not show this: there the same call applies <code>max</code> and <code>offset</code>, writes those rows and passes. Only a test that runs against Hibernate 7 gets the exception.</p>
+</div>
+<div class="paragraph">
+<p>To keep writing every matching row, as before, call <code>deleteAll()</code> or <code>updateAll(Map)</code> on the query before <code>max</code> or <code>offset</code> are applied to it; a criteria cannot drop them once they are set. To limit the rows written, select the ids first, with the limit on that query, and delete or update by id:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">def</span> ids = Person.where { age &gt; <span class="integer">18</span> }.max(<span class="integer">2</span>).property(<span class="string"><span class="delimiter">'</span><span class="content">id</span><span class="delimiter">'</span></span>).list()
+Person.where { id <span class="keyword">in</span> ids }.deleteAll()</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_map_entries_named_properties_or_metaclass">Map entries named <code>properties</code> or <code>metaClass</code></h4>
 <div class="paragraph">
 <p>The accessor-first resolution described above applies to every <code>Map</code>, not only to a class that declares an accessor of its own, because every Groovy object has the <code>properties</code> and <code>metaClass</code> properties.
