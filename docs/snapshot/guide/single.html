@@ -10331,6 +10331,36 @@ Dropping it changes the memory layout, and from JDK 27 compressed class pointers
 </div>
 </div>
 <div class="sect3">
+<h4 id="_list_with_the_fetch_mode_join_returns_the_rows_without_the_association_hibernate_7"><code>list()</code> With the Fetch Mode <code>join</code> Returns the Rows Without the Association (Hibernate 7)</h4>
+<div class="paragraph">
+<p>As of Grails 8.0.1, with Hibernate 7, a fetch mode of <code>join</code> on <code>list()</code> and on a paged list fetches the association and never filters the result.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>In 8.0.0, <code>Team.list(fetch: [club: 'join'])</code> built an inner <code>join fetch</code>, so the teams without a club were left out, and <code>Team.list(fetch: [players: 'join'])</code> left out the teams without players.</p>
+</li>
+<li>
+<p>Now both return every team, as a where query, a dynamic finder and a criteria query with the same fetch always did. The association of a team without one is <code>null</code>, or an empty collection.</p>
+</li>
+<li>
+<p>To get the earlier rows back, use a criteria query with an inner join on the association. <code>list()</code> takes no join type, so it goes on the <code>join</code> of the criteria query, with the <code>JoinType</code> of <code>jakarta.persistence.criteria</code> and not Hibernate&#8217;s own:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">import</span> <span class="include">jakarta.persistence.criteria.JoinType</span>
+
+Team.createCriteria().list { join(<span class="string"><span class="delimiter">'</span><span class="content">club</span><span class="delimiter">'</span></span>, JoinType.INNER) }    <span class="comment">// the teams with a club</span>
+Team.createCriteria().list { join(<span class="string"><span class="delimiter">'</span><span class="content">players</span><span class="delimiter">'</span></span>, JoinType.INNER) } <span class="comment">// the teams with players</span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>A where query or a criteria query that restricts the association returns the same rows: <code>isNotNull('club')</code> for <code>club</code>, and <code>isNotEmpty('players')</code> for <code>players</code>.</p>
+</div>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_a_proxy_factory_that_a_hibernate_5_configuration_class_registers_is_used_again">A Proxy Factory That a Hibernate 5 Configuration Class Registers Is Used Again</h4>
 <div class="paragraph">
 <p>Grails 8.0.0 registered GORM&#8217;s Groovy-aware proxy factory for Hibernate 5 over a Hibernate <code>ProxyFactoryFactory</code> that an application registered itself, in the <code>createStandardServiceRegistryBuilder</code> method of a configuration class set with <code>hibernate.configClass</code>. The application&#8217;s factory was ignored without a message, and its proxies were built by GORM&#8217;s. This was a regression from Grails 7, which used the application&#8217;s factory. A factory registered there, with <code>addInitiator</code> or <code>addService</code> on the builder that the method returns, builds the proxies again.</p>
@@ -10547,7 +10577,19 @@ Dropping it changes the memory layout, and from JDK 27 compressed class pointers
 <p>A where query or a detached criteria that has criteria on the association still joins it for those criteria, with an inner join by default, and the sort uses that join.</p>
 </li>
 <li>
-<p>A sort by a property of a collection, such as <code>Author.list(sort: 'books.title')</code>, still joins the collection with an inner join, and leaves out the instances whose collection is empty.</p>
+<p>Without the setting, a sort by a property of a collection, such as <code>Author.list(sort: 'books.title')</code>, joins the collection with an inner join, as before: it leaves out the instances whose collection is empty, and a query that asks for the collection to be fetched does not fetch it.</p>
+</li>
+<li>
+<p>With the setting, a collection sort keeps instances whose collection is empty and respects a requested fetch of that collection. For example, <code>Author.findAllByNameLike('S%', [sort: 'books.title', fetch: [books: 'join']])</code> now fetches the books, rather than letting the sort&#8217;s inner join replace the fetch. This applies to where queries, detached criteria, dynamic finders, criteria queries and the example queries. When <code>max</code> or a positive <code>offset</code> pages such a query, the fetch mode <code>'join'</code> fills the sorted collection from the rows of the page, so the collection holds only the elements on that page. Without the setting, the same page does not fetch the collection, which then loads all of its elements when first accessed. To keep that with the setting, omit the fetch, or request a left join in its place, as in <code>fetch: [books: JoinType.LEFT]</code>: the page holds the same rows, and the whole collection is loaded when first accessed.</p>
+</li>
+<li>
+<p>A query other than <code>list</code>, that is a where query, a detached criteria, a dynamic finder, a criteria query or an example query, may also fetch the sorted collection when another fetched collection holds the same element type, to prevent Hibernate from reading that collection from the wrong columns. This extra fetch is not needed for collections of different element types: sorting an unfetched bag beside a fetched set of another class is supported. When <code>max</code> or a positive <code>offset</code> pages the query, the other collection is loaded after the query instead, with a query of its own for each instance, so that neither collection is filled from the rows of the page only. This does not depend on the setting: it also applies when the setting is disabled and the query requests a left join for the collection that it sorts by, as with <code>join('books', JoinType.LEFT)</code>.</p>
+</li>
+<li>
+<p>A collection sort can multiply the rows of a fetched bag, a collection declared as <code>Collection</code>. Grails defers the affected collection fetch and initializes it completely after the query, instead of returning repeated elements or rejecting the sort. This applies with the sort setting both off and on, including static <code>list</code>. It can issue one query per instance and deferred collection. The <code>scroll</code> of a criteria query runs the same query as its <code>list</code>, so it returns the same rows, and a deferred collection is loaded with all of its elements when it is first read. Sorting an unfetched bag beside a fetched set of another class does not require an extra fetch. A property projection loads no collection and is unaffected. The existing restriction on fetching two bags in a query without a collection sort is unchanged.</p>
+</li>
+<li>
+<p>When a static <code>list</code> loads a fetched bag after the query because it sorts by another collection, as in <code>Team.list(max: 1, offset: 1, sort: 'trophies.title', fetch: [members: 'join'])</code>, its query fetches no collection. <code>max</code> and <code>offset</code> then page through the rows of the join of the sort, and <code>totalCount</code> counts those rows, as for the same <code>list</code> without the fetch and for a where query sorted by a collection. An instance with three sorted elements is therefore on three successive one-row pages, a two-row page can hold a single instance, and <code>totalCount</code> counts the instance three times. The bag is loaded with all of its elements. To page through instances, sort by a property of the queried class.</p>
 </li>
 <li>
 <p>The setting is disabled by default in Grails 7 and in Grails 8.0. Explicitly setting it to <code>false</code> logs a startup warning that Grails 9 removes the setting. The planned default in Grails 8.1 is <code>true</code>. It is listed with the other settings of this kind in <a href="upgrading.html#compatibilitySettings">Compatibility Settings</a>.</p>
@@ -10581,6 +10623,21 @@ Dropping it changes the memory layout, and from JDK 27 compressed class pointers
 <p>When the path continues through another association, such as <code>sort: 'a.publisher.name'</code>, applying the formerly ignored sort can leave out books whose author has no publisher. The new join is inner unless <code>grails.gorm.leftJoinAssociationSort</code> is enabled or the query requests a left join for that path. Remove the sort to retain the former unsorted rows, or enable the setting to retain those rows while sorting them.</p>
 </li>
 </ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_sort_can_start_with_the_alias_of_the_queried_class_with_hibernate_5">A sort can start with the alias of the queried class with Hibernate 5</h4>
+<div class="paragraph">
+<p>With GORM for Hibernate 5, a sort that starts with the alias that a detached criteria gives the queried class, as in <code>new DetachedCriteria(Book, 'b').list(sort: 'b.title')</code>, was ignored, and the query returned its results unsorted. So was a sort that starts with <code>this</code>, the alias that Hibernate gives the queried class of a query that declares none, as in <code>Book.where { &#8230;&#8203; }.list(sort: 'this.title')</code>, <code>Book.list(sort: 'this.title')</code>, a dynamic finder, <code>find</code> and <code>findAll</code> with an example, and the <code>sort</code> argument of a criteria query. As of Grails 8.0.1, such a sort sorts by the rest of its path. To get the results without a sort, as before, remove the sort.</p>
+</div>
+<div class="paragraph">
+<p>If the remaining path crosses an association, such as <code>b.author.name</code> or <code>this.author.name</code>, applying the sort can leave out books without an author, including from <code>count</code> and a paged list&#8217;s <code>totalCount</code>. Enable <code>grails.gorm.leftJoinAssociationSort</code> or request a left join for that association to keep them while sorting; removing the sort keeps the former unsorted rows. An invalid remaining property, such as <code>b.unknown</code>, now fails as an unqualified invalid property does.</p>
+</div>
+<div class="paragraph">
+<p>An existing association path takes precedence when the root alias has the same name: <code>new DetachedCriteria(Book, 'author').list(sort: 'author.name')</code> still sorts by the author&#8217;s name. The alias is stripped once only when the full path does not resolve through that association, so <code>author.author.name</code> can name the author of the root aliased as <code>author</code>. The check of the <code>sort</code> argument and of the keys of a map of sort properties reads such a key the same way, the path from the queried class first and the alias second, so it no longer rejects <code>author.author.name</code> for the alias <code>author</code>.</p>
+</div>
+<div class="paragraph">
+<p>A join type requested through that alias, with <code>join</code>, <code>select</code> or the <code>fetch</code> argument, as in <code>new DetachedCriteria(Book, 'b').join('b.author', JoinType.INNER)</code>, or through <code>this</code> in a where query or a dynamic finder, as in <code>Book.where { &#8230;&#8203; }.join('this.author', JoinType.INNER)</code>, was ignored as well. It is now applied as the same request without the alias is: <code>JoinType.INNER</code> leaves out the books without an author, also from <code>count</code>, the <code>totalCount</code> of a paged list, <code>updateAll</code> and <code>deleteAll</code>, and <code>JoinType.RIGHT</code> gives the result that it gives without the alias. Remove the request to get the former results. A requested <code>JoinType.LEFT</code> keeps the instances that a sort through the association would leave out: <code>new DetachedCriteria(Author, 'a').list(sort: 'a.books.publisher.name', fetch: ['a.books.publisher': JoinType.LEFT])</code> keeps authors without books, also with <code>grails.gorm.leftJoinAssociationSort</code> disabled, whether the sort includes <code>a.</code> or uses <code>books.publisher.name</code> directly. A valid association path still takes precedence over a same-named root alias, and a qualifying root alias is stripped only once. Request each association once, either with or without the alias: when a query requests the same association both ways, which of the requests applies is not defined. Paged collection sorts continue to load complete collections separately.</p>
 </div>
 </div>
 <div class="sect3">
@@ -10627,7 +10684,7 @@ Dropping it changes the memory layout, and from JDK 27 compressed class pointers
 <p>When <code>max</code> or a positive <code>offset</code> pages a where query, detached criteria, dynamic finder or criteria-builder query, collections on a requested join path are loaded separately when accessed. Fetching them from the limited joined rows would leave the session with incomplete collections. The requested join type still restricts the root instances and their count.</p>
 </li>
 <li>
-<p>Static <code>list</code> fetches collections differently: <code>Author.list(max: 2, fetch: [books: 'join'])</code>, also with a join type or a nested collection path, fetches all matching SQL rows and applies pagination in memory. Hibernate logs <code>HHH000104</code>. Previously the database limited joined rows and the collection was not fetched. For large result sets, avoid collection fetches in a paged static <code>list</code>, or use a paged where query and load the collection separately.</p>
+<p>Static <code>list</code> fetches collections differently: <code>Author.list(max: 2, fetch: [books: 'join'])</code>, also with a join type or a nested collection path, fetches all matching SQL rows and applies pagination in memory. Hibernate logs <code>HHH000104</code>. Previously the database limited joined rows and the collection was not fetched. When a collection sort requires the fetch to be deferred, the list pages through the rows of the join of the sort instead, as described above. For large result sets, avoid collection fetches in a paged static <code>list</code>, or use a paged where query and load the collection separately.</p>
 </li>
 <li>
 <p>In a static <code>list</code>, a sort by an association fetched with <code>'join'</code> or <code>'eager'</code> now reuses that fetch&#8217;s left join, even with <code>grails.gorm.leftJoinAssociationSort</code> disabled. <code>Book.list(sort: 'author.name', fetch: [author: 'join'])</code> therefore also keeps books without an author. Request <code>JoinType.INNER</code> to retain the old root selection.</p>
@@ -10659,6 +10716,9 @@ Dropping it changes the memory layout, and from JDK 27 compressed class pointers
 </li>
 <li>
 <p>A join type for a nested association is requested by its path. <code>join('author.publisher', JoinType.LEFT)</code> is now used for the join that criteria on <code>author.publisher</code> make, which was an inner join whatever was requested. A join type requested for an association of the queried class, such as <code>publisher</code>, is no longer used for a nested association of the same name.</p>
+</li>
+<li>
+<p>A where query or a detached criteria that has criteria on a collection and requests <code>JoinType.LEFT</code> for it, as in <code>Author.where { books { title ==~ 'The%' } }.join('books', JoinType.LEFT)</code>, no longer fetches the collection through the join of those criteria. That join only has the elements that the criteria match, so the collection was initialized with those elements and lacked the others. The collection is now loaded when it is read, with all of its elements. To work with the matching elements only, query for them, as in <code>Book.where { author == author &amp;&amp; title ==~ 'The%' }</code>. When such a query also fetches another collection, as in <code>Author.where { books { title ==~ 'The%' } }.join('books', JoinType.LEFT).join('awards')</code>, the other collection is now loaded right after the query, with a query of its own for each instance, whatever class its elements are: Hibernate would otherwise fill it with the elements of the collection that the criteria join when both hold elements of the same class. The query returns the same instances as before.</p>
 </li>
 <li>
 <p><code>list</code> with <code>'join'</code> or <code>'eager'</code> in its <code>fetch</code> argument, as in <code>Book.list(fetch: [author: 'join'])</code>, now fetches the association with an outer join and returns every instance, as a where query and a dynamic finder do. It joined the association with an inner join and did not fetch it, so it left out the instances whose association is <code>null</code> or whose collection is empty, and returned an instance once for each element of a collection. <code>list</code> now returns each instance once, and the <code>totalCount</code> of a paged list counts each instance once. To leave out those instances, as before, request <code>JoinType.INNER</code> in the <code>fetch</code> argument, which fetches the association as well.</p>
@@ -14247,7 +14307,19 @@ with dispatch lets a request reach a controller without its interceptors or rest
 <p>A where query or a detached criteria that has criteria on the association still joins it for those criteria, with an inner join by default, and the sort uses that join.</p>
 </li>
 <li>
-<p>A sort by a property of a collection, such as <code>Author.list(sort: 'books.title')</code>, still joins the collection with an inner join, and leaves out the instances whose collection is empty.</p>
+<p>Without the setting, a sort by a property of a collection, such as <code>Author.list(sort: 'books.title')</code>, joins the collection with an inner join, as before: it leaves out the instances whose collection is empty, and a query that asks for the collection to be fetched does not fetch it.</p>
+</li>
+<li>
+<p>With the setting, a collection sort keeps instances whose collection is empty and respects a requested fetch of that collection. For example, <code>Author.findAllByNameLike('S%', [sort: 'books.title', fetch: [books: 'join']])</code> now fetches the books, rather than letting the sort&#8217;s inner join replace the fetch. This applies to where queries, detached criteria, dynamic finders, criteria queries and the example queries. When <code>max</code> or a positive <code>offset</code> pages such a query, the fetch mode <code>'join'</code> fills the sorted collection from the rows of the page, so the collection holds only the elements on that page. Without the setting, the same page does not fetch the collection, which then loads all of its elements when first accessed. To keep that with the setting, omit the fetch, or request a left join in its place, as in <code>fetch: [books: JoinType.LEFT]</code>: the page holds the same rows, and the whole collection is loaded when first accessed.</p>
+</li>
+<li>
+<p>A query other than <code>list</code>, that is a where query, a detached criteria, a dynamic finder, a criteria query or an example query, may also fetch the sorted collection when another fetched collection holds the same element type, to prevent Hibernate from reading that collection from the wrong columns. This extra fetch is not needed for collections of different element types: sorting an unfetched bag beside a fetched set of another class is supported. When <code>max</code> or a positive <code>offset</code> pages the query, the other collection is loaded after the query instead, with a query of its own for each instance, so that neither collection is filled from the rows of the page only. This does not depend on the setting: it also applies when the setting is disabled and the query requests a left join for the collection that it sorts by, as with <code>join('books', JoinType.LEFT)</code>.</p>
+</li>
+<li>
+<p>A collection sort can multiply the rows of a fetched bag, a collection declared as <code>Collection</code>. Grails defers the affected collection fetch and initializes it completely after the query, instead of returning repeated elements or rejecting the sort. This applies with the sort setting both off and on, including static <code>list</code>. It can issue one query per instance and deferred collection. The <code>scroll</code> of a criteria query runs the same query as its <code>list</code>, so it returns the same rows, and a deferred collection is loaded with all of its elements when it is first read. Sorting an unfetched bag beside a fetched set of another class does not require an extra fetch. A property projection loads no collection and is unaffected. The existing restriction on fetching two bags in a query without a collection sort is unchanged.</p>
+</li>
+<li>
+<p>When a static <code>list</code> loads a fetched bag after the query because it sorts by another collection, as in <code>Team.list(max: 1, offset: 1, sort: 'trophies.title', fetch: [members: 'join'])</code>, its query fetches no collection. <code>max</code> and <code>offset</code> then page through the rows of the join of the sort, and <code>totalCount</code> counts those rows, as for the same <code>list</code> without the fetch and for a where query sorted by a collection. An instance with three sorted elements is therefore on three successive one-row pages, a two-row page can hold a single instance, and <code>totalCount</code> counts the instance three times. The bag is loaded with all of its elements. To page through instances, sort by a property of the queried class.</p>
 </li>
 <li>
 <p>The setting is disabled by default in Grails 7 and in Grails 8.0. Explicitly setting it to <code>false</code> logs a startup warning that Grails 9 removes the setting. The planned default in Grails 8.1 is <code>true</code>. It is listed with the other settings of this kind in <a href="upgrading.html#compatibilitySettings">Compatibility Settings</a>.</p>
@@ -14281,6 +14353,21 @@ with dispatch lets a request reach a controller without its interceptors or rest
 <p>When the path continues through another association, such as <code>sort: 'a.publisher.name'</code>, applying the formerly ignored sort can leave out books whose author has no publisher. The new join is inner unless <code>grails.gorm.leftJoinAssociationSort</code> is enabled or the query requests a left join for that path. Remove the sort to retain the former unsorted rows, or enable the setting to retain those rows while sorting them.</p>
 </li>
 </ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_sort_can_start_with_the_alias_of_the_queried_class">A sort can start with the alias of the queried class</h4>
+<div class="paragraph">
+<p>With GORM for Hibernate, a sort that starts with the alias that a detached criteria gives the queried class, as in <code>new DetachedCriteria(Book, 'b').list(sort: 'b.title')</code>, was ignored, and the query returned its results unsorted. So was a sort that starts with <code>this</code>, the alias that Hibernate gives the queried class of a query that declares none, as in <code>Book.where { &#8230;&#8203; }.list(sort: 'this.title')</code>, <code>Book.list(sort: 'this.title')</code>, a dynamic finder, <code>find</code> and <code>findAll</code> with an example, and the <code>sort</code> argument of a criteria query. As of Grails 7.0.18, such a sort sorts by the rest of its path. To get the results without a sort, as before, remove the sort.</p>
+</div>
+<div class="paragraph">
+<p>If the remaining path crosses an association, such as <code>b.author.name</code> or <code>this.author.name</code>, applying the sort can leave out books without an author, including from <code>count</code> and a paged list&#8217;s <code>totalCount</code>. Enable <code>grails.gorm.leftJoinAssociationSort</code> or request a left join for that association to keep them while sorting; removing the sort keeps the former unsorted rows. An invalid remaining property, such as <code>b.unknown</code>, now fails as an unqualified invalid property does.</p>
+</div>
+<div class="paragraph">
+<p>An existing association path takes precedence when the root alias has the same name: <code>new DetachedCriteria(Book, 'author').list(sort: 'author.name')</code> still sorts by the author&#8217;s name. The alias is stripped once only when the full path does not resolve through that association, so <code>author.author.name</code> can name the author of the root aliased as <code>author</code>.</p>
+</div>
+<div class="paragraph">
+<p>A join type requested through that alias, with <code>join</code>, <code>select</code> or the <code>fetch</code> argument, as in <code>new DetachedCriteria(Book, 'b').join('b.author', JoinType.INNER)</code>, or through <code>this</code> in a where query or a dynamic finder, as in <code>Book.where { &#8230;&#8203; }.join('this.author', JoinType.INNER)</code>, was ignored as well. It is now applied as the same request without the alias is: <code>JoinType.INNER</code> leaves out the books without an author, also from <code>count</code>, the <code>totalCount</code> of a paged list, <code>updateAll</code> and <code>deleteAll</code>, and <code>JoinType.RIGHT</code> gives the result that it gives without the alias. Remove the request to get the former results. A requested <code>JoinType.LEFT</code> keeps the instances that a sort through the association would leave out: <code>new DetachedCriteria(Author, 'a').list(sort: 'a.books.publisher.name', fetch: ['a.books.publisher': JoinType.LEFT])</code> keeps authors without books, also with <code>grails.gorm.leftJoinAssociationSort</code> disabled, whether the sort includes <code>a.</code> or uses <code>books.publisher.name</code> directly. A valid association path still takes precedence over a same-named root alias, and a qualifying root alias is stripped only once. Request each association once, either with or without the alias: when a query requests the same association both ways, which of the requests applies is not defined. Paged collection sorts continue to load complete collections separately.</p>
 </div>
 </div>
 <div class="sect3">
@@ -14327,7 +14414,7 @@ with dispatch lets a request reach a controller without its interceptors or rest
 <p>When <code>max</code> or a positive <code>offset</code> pages a where query, detached criteria, dynamic finder or criteria-builder query, collections on a requested join path are loaded separately when accessed. Fetching them from the limited joined rows would leave the session with incomplete collections. The requested join type still restricts the root instances and their count.</p>
 </li>
 <li>
-<p>Static <code>list</code> fetches collections differently: <code>Author.list(max: 2, fetch: [books: 'join'])</code>, also with a join type or a nested collection path, fetches all matching SQL rows and applies pagination in memory. Hibernate logs <code>HHH000104</code>. Previously the database limited joined rows and the collection was not fetched. For large result sets, avoid collection fetches in a paged static <code>list</code>, or use a paged where query and load the collection separately.</p>
+<p>Static <code>list</code> fetches collections differently: <code>Author.list(max: 2, fetch: [books: 'join'])</code>, also with a join type or a nested collection path, fetches all matching SQL rows and applies pagination in memory. Hibernate logs <code>HHH000104</code>. Previously the database limited joined rows and the collection was not fetched. When a collection sort requires the fetch to be deferred, the list pages through the rows of the join of the sort instead, as described above. For large result sets, avoid collection fetches in a paged static <code>list</code>, or use a paged where query and load the collection separately.</p>
 </li>
 <li>
 <p>In a static <code>list</code>, a sort by an association fetched with <code>'join'</code> or <code>'eager'</code> now reuses that fetch&#8217;s left join, even with <code>grails.gorm.leftJoinAssociationSort</code> disabled. <code>Book.list(sort: 'author.name', fetch: [author: 'join'])</code> therefore also keeps books without an author. Request <code>JoinType.INNER</code> to retain the old root selection.</p>
@@ -14359,6 +14446,9 @@ with dispatch lets a request reach a controller without its interceptors or rest
 </li>
 <li>
 <p>A join type for a nested association is requested by its path. <code>join('author.publisher', JoinType.LEFT)</code> is now used for the join that criteria on <code>author.publisher</code> make, which was an inner join whatever was requested. A join type requested for an association of the queried class, such as <code>publisher</code>, is no longer used for a nested association of the same name.</p>
+</li>
+<li>
+<p>A where query or a detached criteria that has criteria on a collection and requests <code>JoinType.LEFT</code> for it, as in <code>Author.where { books { title ==~ 'The%' } }.join('books', JoinType.LEFT)</code>, no longer fetches the collection through the join of those criteria. That join only has the elements that the criteria match, so the collection was initialized with those elements and lacked the others. The collection is now loaded when it is read, with all of its elements. To work with the matching elements only, query for them, as in <code>Book.where { author == author &amp;&amp; title ==~ 'The%' }</code>. When such a query also fetches another collection, as in <code>Author.where { books { title ==~ 'The%' } }.join('books', JoinType.LEFT).join('awards')</code>, the other collection is now loaded right after the query, with a query of its own for each instance, whatever class its elements are: Hibernate would otherwise fill it with the elements of the collection that the criteria join when both hold elements of the same class. The query returns the same instances as before.</p>
 </li>
 <li>
 <p><code>list</code> with <code>'join'</code> or <code>'eager'</code> in its <code>fetch</code> argument, as in <code>Book.list(fetch: [author: 'join'])</code>, now fetches the association with an outer join and returns every instance, as a where query and a dynamic finder do. It joined the association with an inner join and did not fetch it, so it left out the instances whose association is <code>null</code> or whose collection is empty, and returned an instance once for each element of a collection. <code>list</code> now returns each instance once, and the <code>totalCount</code> of a paged list counts each instance once. To leave out those instances, as before, request <code>JoinType.INNER</code> in the <code>fetch</code> argument, which fetches the association as well.</p>
@@ -15073,6 +15163,9 @@ gormVersion=7.0.4
     id <span class="key">generator</span>: <span class="string"><span class="delimiter">'</span><span class="content">identity</span><span class="delimiter">'</span></span>
 }</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p><code>runtime.groovy</code> is only read when the application also has a <code>grails-app/conf/application.groovy</code>, which can be empty (see <a href="#config">Configuration Types</a>).</p>
 </div>
 </div>
 <div class="sect2">
@@ -15890,6 +15983,20 @@ environments {
 <pre>Error occurred running Grails CLI:
 startup failed:script14738267015581837265078.groovy: 13: unable to resolve class com.foo.Bar</pre>
 </div>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div class="admonitionblock important">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-important" title="Important"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p><code>runtime.groovy</code> is only read when <code>grails-app/conf/application.groovy</code> exists. New applications are generated with <code>application.yml</code> (or <code>application.properties</code>) and no <code>application.groovy</code>, so the shared constraints, global constraints, default mappings and other configuration in their <code>runtime.groovy</code> are ignored, without any error or warning. To have <code>runtime.groovy</code> read, add an <code>application.groovy</code> next to it. The file can be empty.</p>
 </div>
 </td>
 </tr>
@@ -41356,6 +41463,9 @@ As of Grails 8, domain class properties are <strong>nullable by default</strong>
 </div>
 <div class="paragraph">
 <p>The '*' constraint is a special case: it means that the associated constraints ('nullable' and 'size' in the above example) will be applied to all properties in all validateable classes. These defaults can be overridden by the constraints declared in a validateable class.</p>
+</div>
+<div class="paragraph">
+<p><code>runtime.groovy</code> is only read when the application also has a <code>grails-app/conf/application.groovy</code>, which can be empty (see <a href="#config">Configuration Types</a>).</p>
 </div>
 </div>
 <div class="sect2">
