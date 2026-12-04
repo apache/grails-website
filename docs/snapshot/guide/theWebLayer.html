@@ -5374,6 +5374,74 @@ your own if you want a link to a controller to resolve.</p>
 </div>
 </div>
 <div class="sect3">
+<h4 id="_encoding_expressions">Encoding Expressions</h4>
+<div class="paragraph">
+<p>GSP encodes the value of every <code>${&#8230;&#8203;}</code> expression with the codec <code>grails.views.gsp.codecs.expression</code> names, and
+its built-in default is <code>html</code>, which is why a Grails application encodes expressions as HTML. A Spring Boot
+application has no codecs until it chooses one for expressions, so it writes the value as it is. To encode it as
+HTML, set the property:</p>
+</div>
+<div class="listingblock">
+<div class="title">application.properties</div>
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="properties">grails.views.gsp.codecs.expression=html</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Choosing an expression codec, with this property or, when it is not set, with <code>grails.views.default.codec</code>, makes the
+<code>HTML</code>, <code>HTML4</code>, <code>JavaScript</code>, <code>URL</code> and <code>Raw</code> codecs available, as well as <code>none</code>, which is always there. A page
+directive, a tag&#8217;s <code>encodeAs</code> attribute and the <code>encodeAs*</code> methods can then name any of them; see
+<a href="security.html#xssPrevention">Cross Site Scripting (XSS) prevention</a>. The <code>JSON</code> and <code>XML</code> codecs and codec classes of the
+application&#8217;s own are not registered. A value that is empty or <code>none</code> chooses no codec, and the other codec settings
+(<code>grails.views.gsp.codecs.scriptlet</code>, <code>staticparts</code>, <code>taglib</code> and <code>taglibdefault</code>, and <code>grails.views.gsp.htmlcodec</code>)
+do not make the codecs available on their own: a page directive or a tag that names a codec then finds none.</p>
+</div>
+<div class="paragraph">
+<p>Without codecs, a page still names the HTML codec for its expressions, GSP&#8217;s default, and every page looks up the
+<code>Raw</code> codec when it starts rendering, so the first page also logs that no codec named <code>Raw</code> is registered, whether or
+not it has tags. The first time a codec name is not found it is logged as a warning, and the output is not encoded with
+it.</p>
+</div>
+<div class="paragraph">
+<p>A page compiled at build time keeps the expression codec it was compiled with. <code>compileGroovyPages</code> reads
+<code>grails-app/conf/application.yml</code> and <code>application.groovy</code>, not <code>application.properties</code>, so in a Spring Boot
+application it compiles every page with <code>html</code>, and the property set when the application runs only decides whether
+that codec is available. Not set, empty or <code>none</code>: compiled pages write expressions as they are, and log the warning.
+<code>html</code>: they encode them as HTML. Any other codec: they still encode them as HTML, while a page rendered from its
+template uses the codec set. A page directive (<code>&lt;%@ page expressionCodec="&#8230;&#8203;" %&gt;</code>) is compiled into the page too, so
+it names the same codec whether the page was compiled at build time or is rendered from its template.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_decorating_with_sitemesh">Decorating with SiteMesh</h4>
+<div class="paragraph">
+<p>Pages are decorated with GSP layouts through SiteMesh&#8217;s view-resolver integration, the default of the SiteMesh
+Spring Boot starter. Its filter integration (<code>sitemesh.integration=filter</code>) dispatches to a decorator by its URL, and a
+GSP layout has none, so with it a GSP layout decorates nothing. The GSP defaults of the <code>sitemesh.decorator.*</code>
+properties still apply: a page that selects a layout, with <code>&lt;meta name="layout"&gt;</code> or through the default layout
+(<code>sitemesh.decorator.default</code>), is answered with an empty body, since the filter cannot reach that decorator. Set
+<code>sitemesh.decorator.default</code> to an empty value, and configure decorators the filter can reach by URL, to serve pages
+with it. <code>&lt;g:applyLayout&gt;</code> needs the view-resolver integration, and fails saying so.</p>
+</div>
+<div class="paragraph">
+<p>An application that decorates with SiteMesh&#8217;s own decorators rather than GSP layouts excludes the GSP layout support
+with the <code>spring.autoconfigure.exclude</code> property:</p>
+</div>
+<div class="listingblock">
+<div class="title">application.properties</div>
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="properties">spring.autoconfigure.exclude=org.grails.plugins.sitemesh3.Sitemesh3AutoConfiguration</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The <code>sitemesh.decorator.<strong></code> properties then keep SiteMesh&#8217;s own defaults, such as decorators under <code>/decorators/</code>
+selected with a <code>decorator</code> meta tag, rather than the GSP ones: layouts under <code>/layouts/</code>, selected with a <code>layout</code>
+meta tag, the request attribute <code>&lt;g:applyLayout&gt;</code> selects its layout with, and the default layout. Only the property
+is detected: an exclusion with <code>@SpringBootApplication(exclude = &#8230;&#8203;)</code> or <code>@EnableAutoConfiguration(exclude = &#8230;&#8203;)</code>
+keeps the GSP defaults, which the application then overrides with <code>sitemesh.decorator.</strong></code> properties of its own.</p>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_configuration">Configuration</h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -5415,6 +5483,13 @@ resolvers after this one.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>sitemesh.decorator.default</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>application</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The layout a page is decorated with when it names none.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>grails.views.gsp.codecs.expression</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">not set</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The codec the value of a <code>${&#8230;&#8203;}</code> expression is encoded with. Set it to <code>html</code> to encode it as HTML, which also makes
+the other codecs available. Not set, empty or <code>none</code>, expressions are written unencoded, and a page compiled at build
+time keeps the codec it was compiled with.</p></td>
 </tr>
 </tbody>
 </table>

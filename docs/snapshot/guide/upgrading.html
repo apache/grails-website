@@ -7597,6 +7597,44 @@ lookup fails. Numbers with a scale of up to 1,000 either way are bound and looke
 <p>One result changes: <code>tmpl.render(book) { call('extra', true) }</code>, without <code>delegate.</code>, wrote a field named <code>call</code> that held the arguments, <code>"call":["extra",true]</code>. It now writes <code>"extra":true</code>, as <code>g.render(book) { call('extra', true) }</code> does. Search the JSON views for <code>call(</code> in a closure passed to <code>tmpl.render</code>. To keep writing a field named <code>call</code>, name it: <code>call('call', ['extra', true])</code> writes <code>"call":["extra",true]</code>. No setting keeps the old output, which contradicted what <code>call(name, value)</code> asks for.</p>
 </div>
 </div>
+<div class="sect3">
+<h4 id="_gsp_in_a_spring_boot_application_expression_encoding_and_sitemesh_defaults">GSP in a Spring Boot Application: Expression Encoding and SiteMesh Defaults</h4>
+<div class="paragraph">
+<p>A Spring Boot application that renders GSP views with <code>grails-gsp-spring-boot</code> and chooses an expression codec, with
+<code>grails.views.gsp.codecs.expression</code> or, when that is not set, <code>grails.views.default.codec</code>, now has the <code>HTML</code>,
+<code>HTML4</code>, <code>JavaScript</code>, <code>URL</code> and <code>Raw</code> codecs. In 8.0.0 it had none, so <code>grails.views.gsp.codecs.expression=html</code>
+left the value of every <code>${&#8230;&#8203;}</code> expression unencoded without any warning. It is now encoded as configured, also in a
+page compiled at build time. An empty value or <code>none</code> chooses no codec, and the other codec settings do not make the
+codecs available on their own.</p>
+</div>
+<div class="paragraph">
+<p>An application that chooses no expression codec still has no codecs, and writes expressions unencoded, as before. What
+changes for it, and for any application, is a warning: the first time a codec name is not found it is logged, so such
+an application logs that no codec named <code>html</code> is registered, GSP&#8217;s default expression codec, and every page looks up
+the <code>Raw</code> codec, so the first page also logs that no codec named <code>Raw</code> is registered. To encode expressions, set <code>grails.views.gsp.codecs.expression</code> to <code>html</code>.
+A page compiled at build time keeps the expression codec it was compiled with, which in a Spring Boot application is
+<code>html</code>, because <code>compileGroovyPages</code> does not read <code>application.properties</code>: with the codecs available it encodes as
+HTML whatever codec the property names, so set <code>html</code>, or leave the property unset to keep expressions unencoded.</p>
+</div>
+<div class="paragraph">
+<p>Such an application can also use SiteMesh&#8217;s filter integration (<code>sitemesh.integration=filter</code>), which in 8.0.0 failed
+to start. With it a GSP layout decorates nothing: the GSP defaults of the <code>sitemesh.decorator.*</code> properties still
+apply, and a page that selects a layout, with <code>&lt;meta name="layout"&gt;</code> or through the default layout, is answered with
+an empty body, since the filter cannot reach it by URL. <code>&lt;g:applyLayout&gt;</code> fails, saying that it needs the
+view-resolver integration.</p>
+</div>
+<div class="paragraph">
+<p>An application, Grails or Spring Boot, that excludes <code>org.grails.plugins.sitemesh3.Sitemesh3AutoConfiguration</code> with
+the <code>spring.autoconfigure.exclude</code> property no longer gets the GSP defaults of the <code>sitemesh.decorator.*</code> properties:
+<code>prefix</code> (<code>/layouts/</code>), <code>metaTag</code> (<code>layout</code>), <code>attribute</code> (<code>org.grails.layout.name</code>), and <code>default</code>, which is no
+longer taken from <code>grails.sitemesh.default.layout</code> or <code>grails.views.layout.default</code>. SiteMesh&#8217;s own defaults apply
+instead. <code>&lt;g:applyLayout name="&#8230;&#8203;"&gt;</code> then no longer selects its layout, unless the application sets
+<code>sitemesh.decorator.attribute</code> and <code>sitemesh.decorator.prefix</code> itself, and a page no longer gets its default layout.
+An application that relied on any of these after excluding the auto-configuration sets them itself. An exclusion made
+with <code>@SpringBootApplication(exclude = &#8230;&#8203;)</code> or <code>@EnableAutoConfiguration(exclude = &#8230;&#8203;)</code> is not detected, and keeps
+the GSP defaults.</p>
+</div>
+</div>
 </div>
 
 
