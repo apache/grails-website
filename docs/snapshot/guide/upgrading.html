@@ -7635,6 +7635,105 @@ with <code>@SpringBootApplication(exclude = &#8230;&#8203;)</code> or <code>@Ena
 the GSP defaults.</p>
 </div>
 </div>
+<div class="sect3">
+<h4 id="_a_dynamic_finder_refuses_text_after_its_operator">A dynamic finder refuses text after its operator</h4>
+<div class="paragraph">
+<p>A dynamic finder name with text after its last operator that the finder does not understand used to run as if the text
+were not there: <code>findAllByAgeGreaterThanOrderByName(18)</code> ran as <code>findAllByAgeGreaterThan(18)</code> and returned the rows
+unsorted, with no error. The finder now throws an <code>IllegalArgumentException</code> whose message names the <code>sort</code> and <code>order</code>
+arguments, which is how a finder is sorted: <code>findAllByAgeGreaterThan(18, [sort: 'name'])</code>. Search the application for
+finders that carry an <code>OrderBy</code> or other trailing text and move the sort into the arguments. A name that ends with
+<code>And</code> or <code>Or</code> after another expression, such as <code>findAllByNameAndAgeInListAnd</code>, ran as if the last operator were
+absent, and one that ends with the other operator, such as <code>findAllByNameAndAgeOr</code>, searched a property named <code>ageOr</code>;
+both are refused now, unless the entity has a property with that name, such as <code>bitwiseOr</code>, and a name that ends with the operator the finder joins with no longer matches a finder in a data service interface. Remove the operator. A finder that
+joins with one operator and has the other inside an expression, such as <code>findAllByNameAndAgeOrTitle</code>, searched a property named
+<code>ageOrTitle</code>; it is refused now unless the entity has a property of that name. Use only <code>And</code> or only <code>Or</code>, or a <code>where</code>
+query. Finder names without trailing text or a second operator are unchanged.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_query_arguments_reach_where_queries_and_dynamic_finders_with_hibernate_5">Query arguments reach where queries and dynamic finders with Hibernate 5</h4>
+<div class="paragraph">
+<p><code>findAll(Map queryParams, Closure whereCriteria)</code>, the dynamic finders and the <code>where</code> queries document the <code>readOnly</code>, <code>fetchSize</code>, <code>timeout</code> and <code>flushMode</code> arguments, but Hibernate 5 ignored them for these queries: <code>Person.where { age &gt; 18 }.list(readOnly: true)</code>, <code>Person.findAll(readOnly: true) { age &gt; 18 }</code> and <code>Person.findAllByAgeGreaterThan(18, [readOnly: true])</code> loaded modifiable entities (issue <a href="https://github.com/apache/grails-core/issues/16808">#16808</a>). They now apply, as they already did for <code>list(args)</code> and <code>createCriteria().list(args)</code>. For these queries and for <code>createCriteria().list(args)</code>, a <code>fetchSize</code> or <code>timeout</code> that is not a whole number, or a <code>flushMode</code> that is not the name of a Hibernate <code>FlushMode</code>, throws an <code>IllegalArgumentException</code> that names the argument, and the total of a paged list is read with the <code>flushMode</code> and <code>timeout</code> of the call, so a page read with <code>flushMode: 'MANUAL'</code> does not flush for its <code>totalCount</code> either. <code>list(args)</code> is unchanged: it still accepts a <code>timeout</code> such as <code>0.5</code>, and the total of <code>list(max: 10, flushMode: 'MANUAL')</code> is read with the default flush mode.</p>
+</div>
+<div class="paragraph">
+<p>To keep the earlier result, remove <code>readOnly</code>, <code>fetchSize</code>, <code>timeout</code> or <code>flushMode</code> from the call.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_finder_with_lock_false_no_longer_locks">A finder with <code>lock: false</code> no longer locks</h4>
+<div class="paragraph">
+<p>Before, with Hibernate 5, <code>findBy*</code>, <code>findAllBy*</code> and the other finders that take a <code>lock</code> argument ended in <code>for update</code> when the argument was <code>false</code>, as they did when it was <code>true</code>. A finder called with <code>[lock: params.boolean('lock')]</code>, for example, took a write lock for every request, whatever the parameter said.</p>
+</div>
+<div class="paragraph">
+<p>Now <code>lock: false</code> takes no lock, also after <code>lock(true)</code> on a query, and <code>lock: true</code> still takes a write lock. A query that was cached before it was asked to lock is cached again when it is asked not to.</p>
+</div>
+<div class="paragraph">
+<p>To keep the lock, pass <code>lock: true</code>. An application that relied on <code>lock: false</code> to lock has to say so.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_enums_interfaces_traits_and_nested_classes_are_not_domain_classes_because_they_are_under_grails_appdomain">Enums, interfaces, traits and nested classes are not domain classes because they are under <code>grails-app/domain</code></h4>
+<div class="paragraph">
+<p>As of Grails 8.0.1, and 7.0.18 on the 7.0.x line, an enum, an interface, a trait or a nested class is no longer treated as a domain class at compile time because its source file is under <code>grails-app/domain</code>. Such a class never became an entity there, but while it was compiled together with a domain class that has a property of its type, the property was taken for an association, and the domain class got an association id getter, such as <code>getStatusId()</code> for a <code>status</code> property. Compiled against the already compiled type, as in an incremental build or when the type comes from another module, the same domain class did not get the getter. The getter is no longer generated in either case, so the domain class is the same however it is compiled.</p>
+</div>
+<div class="paragraph">
+<p>A nested class that implements <code>GormEntity</code> or carries an entity annotation, such as <code>jakarta.persistence.Entity</code>, and an interface or a trait that extends <code>GormEntity</code>, are still domain classes, wherever they are declared.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Code that calls such a getter no longer compiles when it is statically compiled, and fails at runtime otherwise. The getter returned nothing useful for a type that is not an entity: read the property itself.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_layout_name_cannot_reach_above_grails_appviews">A layout name cannot reach above grails-app/views</h4>
+<div class="paragraph">
+<p>A layout name that reaches above <code>grails-app/views</code> with <code>..</code> segments, such as <code>../../main</code>, or whose path still
+contains <code>%</code> once its <code>..</code> segments are applied, now names no layout, as a layout that does not exist does, and the
+page is rendered without one. This applies to a name from <code>&lt;meta name="layout"&gt;</code>, the <code>layout</code> argument of <code>render</code>,
+<code>&lt;g:applyLayout&gt;</code> and a controller&#8217;s <code>layout</code> property. Previously such a name was resolved as a view path. A name
+that uses <code>..</code> and stays in <code>grails-app/views</code>, such as <code>../shared/main</code> for <code>grails-app/views/shared/main.gsp</code>, works
+as before.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_sitemesh_3_layout_name_cannot_reach_above_grails_appviews">A SiteMesh 3 layout name cannot reach above grails-app/views</h4>
+<div class="paragraph">
+<p>With the SiteMesh 3 layouts (<code>grails-sitemesh3</code>), a layout name that reaches above <code>grails-app/views</code> with <code>..</code>
+segments, such as <code>../../main</code>, or whose path still contains <code>%</code> once its <code>..</code> segments are applied, now names no
+layout, as a layout that does not exist does: the page is rendered without one, or, in a comma-separated list of
+layouts, that name is skipped. Nor does a name whose path the view locator would read as a resource location, such as
+<code>file:</code> or <code>classpath:</code> followed by a path, or as a path above the directory it looks the layout up in. This applies to
+a name from <code>&lt;meta name="layout"&gt;</code>, the <code>layout</code> argument of <code>render</code>, <code>&lt;g:applyLayout&gt;</code> and a controller&#8217;s <code>layout</code>
+property. Previously such a name was resolved as a view path. A name that uses <code>..</code> and stays in <code>grails-app/views</code>,
+such as <code>../shared/main</code> for <code>grails-app/views/shared/main.gsp</code>, works as before. The same holds for the SiteMesh 2
+layouts (<code>grails-layout</code>) and for view and template names, as the notes above say.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_view_or_template_name_cannot_reach_above_the_directory_it_is_looked_up_in">A view or template name cannot reach above the directory it is looked up in</h4>
+<div class="paragraph">
+<p>A view, template or layout is looked up as a path in <code>grails-app/views</code> and, where it is not found there, at the root of
+the application (the project directory in development, the web application in a WAR). A name whose path reaches above
+that directory with <code>..</code> segments, such as the view <code>../../../main</code> given to <code>render</code>, or that contains <code>%</code>, now names
+no view, as a view that does not exist does. Nor does a name that a resource loader would read as a location of its own,
+such as <code>file:</code> or <code>classpath:</code> followed by a path, rather than as a path in the application, and <code>/WEB-INF</code> is removed
+from the start of a name only where a <code>/</code> or <code>\</code> follows it, or where it is the whole name. A name that uses <code>..</code> and
+stays within it, such as <code>../shared/main</code>, works as before.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_json_or_markup_view_name_cannot_reach_above_grails_appviews">A JSON or markup view name cannot reach above grails-app/views</h4>
+<div class="paragraph">
+<p>A JSON (<code>.gson</code>) or markup (<code>.gml</code>) view or template is resolved as a path in <code>grails-app/views</code>, or in the views
+directory of a binary plugin. A name whose path reaches above that directory with <code>..</code> segments, such as the view
+<code>../../../main</code> given to <code>render</code>, now names no view, as a view that does not exist does. A name that uses <code>..</code> and
+stays within it, such as <code>../shared/_item</code>, works as before.</p>
+</div>
+</div>
 </div>
 
 
@@ -7802,7 +7901,21 @@ the GSP defaults.</p>
 <div class="sect2">
 <h3 id="grails-7-2-5">Grails 7.2.5</h3>
 <div class="paragraph">
-<p>This release carries the changes of <a href="#grails-7-1-8">Grails 7.1.8</a>. It has no upgrade notes of its own.</p>
+<p>This release carries the changes of <a href="#grails-7-1-8">Grails 7.1.8</a>.</p>
+</div>
+<div class="sect3">
+<h4 id="_a_sitemesh_3_layout_name_cannot_reach_above_grails_appviews">A SiteMesh 3 layout name cannot reach above grails-app/views</h4>
+<div class="paragraph">
+<p>With the SiteMesh 3 layouts (<code>grails-sitemesh3</code>), a layout name that reaches above <code>grails-app/views</code> with <code>..</code>
+segments, such as <code>../../main</code>, or whose path still contains <code>%</code> once its <code>..</code> segments are applied, now names no
+layout, as a layout that does not exist does: the page is rendered without one, or, in a comma-separated list of
+layouts, that name is skipped. Nor does a name whose path the view locator would read as a resource location, such as
+<code>file:</code> or <code>classpath:</code> followed by a path, or as a path above the directory it looks the layout up in. This applies to
+a name from <code>&lt;meta name="layout"&gt;</code>, the <code>layout</code> argument of <code>render</code>, <code>&lt;g:applyLayout&gt;</code> and a controller&#8217;s <code>layout</code>
+property. Previously such a name was resolved as a view path. A name that uses <code>..</code> and stays in <code>grails-app/views</code>,
+such as <code>../shared/main</code> for <code>grails-app/views/shared/main.gsp</code>, works as before. Grails 7.0.18 makes the same change
+for the SiteMesh 2 layouts (<code>grails-layout</code>), and for view and template names.</p>
+</div>
 </div>
 </div>
 
@@ -11271,6 +11384,22 @@ with dispatch lets a request reach a controller without its interceptors or rest
 </div>
 </div>
 <div class="sect3">
+<h4 id="_a_dynamic_finder_refuses_text_after_its_operator">A dynamic finder refuses text after its operator</h4>
+<div class="paragraph">
+<p>A dynamic finder name with text after its last operator that the finder does not understand used to run as if the text
+were not there: <code>findAllByAgeGreaterThanOrderByName(18)</code> ran as <code>findAllByAgeGreaterThan(18)</code> and returned the rows
+unsorted, with no error. The finder now throws an <code>IllegalArgumentException</code> whose message names the <code>sort</code> and <code>order</code>
+arguments, which is how a finder is sorted: <code>findAllByAgeGreaterThan(18, [sort: 'name'])</code>. Search the application for
+finders that carry an <code>OrderBy</code> or other trailing text and move the sort into the arguments. A name that ends with
+<code>And</code> or <code>Or</code> after another expression, such as <code>findAllByNameAndAgeInListAnd</code>, ran as if the last operator were
+absent, and one that ends with the other operator, such as <code>findAllByNameAndAgeOr</code>, searched a property named <code>ageOr</code>;
+both are refused now, unless the entity has a property with that name, such as <code>bitwiseOr</code>, and a name that ends with the operator the finder joins with no longer matches a finder in a data service interface. Remove the operator. A finder that
+joins with one operator and has the other inside an expression, such as <code>findAllByNameAndAgeOrTitle</code>, searched a property named
+<code>ageOrTitle</code>; it is refused now unless the entity has a property of that name. Use only <code>And</code> or only <code>Or</code>, or a <code>where</code>
+query. Finder names without trailing text or a second operator are unchanged.</p>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_more_gsp_tags_html_encode_the_attribute_values_they_write">More GSP tags HTML-encode the attribute values they write</h4>
 <div class="paragraph">
 <p>These tags now HTML-encode the values they write into attributes, as <code>&lt;g:link&gt;</code> and <code>&lt;g:textField&gt;</code> already did and as these tags already encoded their other attributes:</p>
@@ -11390,6 +11519,75 @@ one at any depth, such as the list <code>[{"id": 1e-1001}]</code>. The property 
 a value that cannot be converted. Previously such a number was bound, or converted to the type of the property. A domain
 class action argument whose request body has such a number as its <code>id</code> is not looked up either, and is <code>null</code>, as when the
 lookup fails. Numbers with a scale of up to 1,000 either way are bound and looked up as before.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_query_arguments_reach_where_queries_and_dynamic_finders_with_hibernate_5">Query arguments reach where queries and dynamic finders with Hibernate 5</h4>
+<div class="paragraph">
+<p><code>findAll(Map queryParams, Closure whereCriteria)</code>, the dynamic finders and the <code>where</code> queries document the <code>readOnly</code>, <code>fetchSize</code>, <code>timeout</code> and <code>flushMode</code> arguments, but Hibernate 5 ignored them for these queries: <code>Person.where { age &gt; 18 }.list(readOnly: true)</code>, <code>Person.findAll(readOnly: true) { age &gt; 18 }</code> and <code>Person.findAllByAgeGreaterThan(18, [readOnly: true])</code> loaded modifiable entities (issue <a href="https://github.com/apache/grails-core/issues/16808">#16808</a>). They now apply, as they already did for <code>list(args)</code> and <code>createCriteria().list(args)</code>. For these queries and for <code>createCriteria().list(args)</code>, a <code>fetchSize</code> or <code>timeout</code> that is not a whole number, or a <code>flushMode</code> that is not the name of a Hibernate <code>FlushMode</code>, throws an <code>IllegalArgumentException</code> that names the argument, and the total of a paged list is read with the <code>flushMode</code> and <code>timeout</code> of the call, so a page read with <code>flushMode: 'MANUAL'</code> does not flush for its <code>totalCount</code> either. <code>list(args)</code> is unchanged: it still accepts a <code>timeout</code> such as <code>0.5</code>, and the total of <code>list(max: 10, flushMode: 'MANUAL')</code> is read with the default flush mode.</p>
+</div>
+<div class="paragraph">
+<p>To keep the earlier result, remove <code>readOnly</code>, <code>fetchSize</code>, <code>timeout</code> or <code>flushMode</code> from the call.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_finder_with_lock_false_no_longer_locks">A finder with <code>lock: false</code> no longer locks</h4>
+<div class="paragraph">
+<p>Before, with Hibernate 5, <code>findBy*</code>, <code>findAllBy*</code> and the other finders that take a <code>lock</code> argument ended in <code>for update</code> when the argument was <code>false</code>, as they did when it was <code>true</code>. A finder called with <code>[lock: params.boolean('lock')]</code>, for example, took a write lock for every request, whatever the parameter said.</p>
+</div>
+<div class="paragraph">
+<p>Now <code>lock: false</code> takes no lock, also after <code>lock(true)</code> on a query, and <code>lock: true</code> still takes a write lock. A query that was cached before it was asked to lock is cached again when it is asked not to.</p>
+</div>
+<div class="paragraph">
+<p>To keep the lock, pass <code>lock: true</code>. An application that relied on <code>lock: false</code> to lock has to say so.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_enums_interfaces_traits_and_nested_classes_are_not_domain_classes_because_they_are_under_grails_appdomain">Enums, interfaces, traits and nested classes are not domain classes because they are under <code>grails-app/domain</code></h4>
+<div class="paragraph">
+<p>As of Grails 7.0.18, an enum, an interface, a trait or a nested class is no longer treated as a domain class at compile time because its source file is under <code>grails-app/domain</code>. Such a class never became an entity there, but while it was compiled together with a domain class that has a property of its type, the property was taken for an association, and the domain class got an association id getter, such as <code>getStatusId()</code> for a <code>status</code> property. Compiled against the already compiled type, as in an incremental build or when the type comes from another module, the same domain class did not get the getter. The getter is no longer generated in either case, so the domain class is the same however it is compiled.</p>
+</div>
+<div class="paragraph">
+<p>A nested class that implements <code>GormEntity</code> or carries an entity annotation, such as <code>jakarta.persistence.Entity</code>, and an interface or a trait that extends <code>GormEntity</code>, are still domain classes, wherever they are declared.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Code that calls such a getter no longer compiles when it is statically compiled, and fails at runtime otherwise. The getter returned nothing useful for a type that is not an entity: read the property itself.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_layout_name_cannot_reach_above_grails_appviews">A layout name cannot reach above grails-app/views</h4>
+<div class="paragraph">
+<p>A layout name that reaches above <code>grails-app/views</code> with <code>..</code> segments, such as <code>../../main</code>, or whose path still
+contains <code>%</code> once its <code>..</code> segments are applied, now names no layout, as a layout that does not exist does, and the
+page is rendered without one. This applies to a name from <code>&lt;meta name="layout"&gt;</code>, the <code>layout</code> argument of <code>render</code>,
+<code>&lt;g:applyLayout&gt;</code> and a controller&#8217;s <code>layout</code> property. Previously such a name was resolved as a view path. A name
+that uses <code>..</code> and stays in <code>grails-app/views</code>, such as <code>../shared/main</code> for <code>grails-app/views/shared/main.gsp</code>, works
+as before.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_view_or_template_name_cannot_reach_above_the_directory_it_is_looked_up_in">A view or template name cannot reach above the directory it is looked up in</h4>
+<div class="paragraph">
+<p>A view, template or layout is looked up as a path in <code>grails-app/views</code> and, where it is not found there, at the root of
+the application (the project directory in development, the web application in a WAR). A name whose path reaches above
+that directory with <code>..</code> segments, such as the view <code>../../../main</code> given to <code>render</code>, or that contains <code>%</code>, now names
+no view, as a view that does not exist does. Nor does a name that a resource loader would read as a location of its own,
+such as <code>file:</code> or <code>classpath:</code> followed by a path, rather than as a path in the application, and <code>/WEB-INF</code> is removed
+from the start of a name only where a <code>/</code> or <code>\</code> follows it, or where it is the whole name. A name that uses <code>..</code> and
+stays within it, such as <code>../shared/main</code>, works as before.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_json_or_markup_view_name_cannot_reach_above_grails_appviews">A JSON or markup view name cannot reach above grails-app/views</h4>
+<div class="paragraph">
+<p>A JSON (<code>.gson</code>) or markup (<code>.gml</code>) view or template is resolved as a path in <code>grails-app/views</code>, or in the views
+directory of a binary plugin. A name whose path reaches above that directory with <code>..</code> segments, such as the view
+<code>../../../main</code> given to <code>render</code>, now names no view, as a view that does not exist does. A name that uses <code>..</code> and
+stays within it, such as <code>../shared/_item</code>, works as before.</p>
 </div>
 </div>
 </div>
