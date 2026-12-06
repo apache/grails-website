@@ -14907,6 +14907,41 @@ directory of a binary plugin. A name whose path reaches above that directory wit
 stays within it, such as <code>../shared/_item</code>, works as before.</p>
 </div>
 </div>
+<div class="sect3">
+<h4 id="_log4j_2_25_6_serializes_log_events_and_messages_in_a_new_form">Log4j 2.25.6 serializes log events and messages in a new form</h4>
+<div class="paragraph">
+<p>Grails 7.0.18 manages Log4j 2.25.6, which changes the Java serialized form of <code>Log4jLogEvent</code>, <code>ParameterizedMessage</code>
+and some other log event and message classes. A log event or message serialized by Log4j 2.25.5 or earlier cannot be
+deserialized by 2.25.6, and one serialized by 2.25.6 cannot be deserialized by 2.25.5 or earlier.</p>
+</div>
+<div class="paragraph">
+<p>This affects only an application that has <code>log4j-core</code> on its classpath, for example through
+<code>spring-boot-starter-log4j2</code>, and serializes log events or messages with Java serialization: with the deprecated
+<code>SerializedLayout</code>, as a <code>SocketAppender</code> that sends events to another JVM can, or in its own code, with an
+<code>ObjectOutputStream</code> that writes them to a file, a database, a cache or a message queue. Logging with the default setup
+of a Grails application is not affected: it logs with Logback, and has only <code>log4j-api</code> and <code>log4j-to-slf4j</code> from
+Log4j, which pass log calls to SLF4J and serialize nothing.</p>
+</div>
+<div class="paragraph">
+<p>An affected application has to:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>upgrade the applications that serialize the log events or messages together with those that deserialize them, since
+neither version reads the form of the other,</p>
+</li>
+<li>
+<p>let the applications that deserialize them process the events and messages that are still queued, or delete those,
+before it upgrades, and</p>
+</li>
+<li>
+<p>read serialized events and messages that it has stored and still needs with Log4j 2.25.5 or earlier before it
+upgrades, for example to write them out with a text or JSON layout.</p>
+</li>
+</ul>
+</div>
+</div>
 </div>
 
 
