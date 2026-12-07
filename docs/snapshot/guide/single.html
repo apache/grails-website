@@ -11051,6 +11051,35 @@ directory of a binary plugin. A name whose path reaches above that directory wit
 stays within it, such as <code>../shared/_item</code>, works as before.</p>
 </div>
 </div>
+<div class="sect3">
+<h4 id="_a_dgrails_property_added_to_a_gradle_command_is_passed_on_with_the_configuration_cache">A <code>-Dgrails.</code> property added to a Gradle command is passed on with the configuration cache</h4>
+<div class="paragraph">
+<p>The Grails Gradle plugin passes each <code>grails.</code> system property given to Gradle on to the JVMs it starts: to <code>bootRun</code>,
+<code>test</code>, <code>integrationTest</code> and the other test and <code>JavaExec</code> tasks without the <code>grails.</code> prefix, and to the tasks that
+run application commands and scripts as it is. With the configuration cache, a property added to a command that had
+been run without it was dropped, because Gradle reused the configuration stored by the earlier command. For example,
+<code>./gradlew bootRun -Dgrails.server.port=8081</code> after <code>./gradlew bootRun</code> started the application on its configured port
+instead of 8081. A changed value was passed on.</p>
+</div>
+<div class="paragraph">
+<p>As of Grails 8.0.1 a <code>grails.</code> property that is added, changed or removed makes Gradle calculate the configuration
+again, and the property is passed on as it is without the configuration cache. Gradle reports that
+<code>a build logic input of type 'GrailsSystemPropertiesValueSource' has changed</code>. The next command with the same
+<code>grails.</code> properties reuses the new entry.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A <code>-Dgrails.</code> option that was added to a command after a run without it, in a script or in an IDE&#8217;s run
+configuration, now takes effect on the first run instead of when the configuration is next calculated.</p>
+</li>
+<li>
+<p>No compatibility setting is needed: the properties are passed on as the plugin passes them without the configuration
+cache and as Grails 7 passes them. To keep the earlier result, leave the property out of the command.</p>
+</li>
+</ul>
+</div>
+</div>
 </div>
 
 
@@ -12450,7 +12479,30 @@ Stack Traces section of the user guide includes a matrix of behaviours for the f
 <div class="sect2">
 <h3 id="grails-7-1-8">Grails 7.1.8</h3>
 <div class="paragraph">
-<p>This release carries the changes of <a href="#grails-7-0-18">Grails 7.0.18</a>. It has no upgrade notes of its own.</p>
+<p>This release carries the changes of <a href="#grails-7-0-18">Grails 7.0.18</a>.</p>
+</div>
+<div class="sect3">
+<h4 id="_the_info_app_tokens_are_replaced_in_the_resources_of_the_test_phases">The <code>@info.app.*@</code> tokens are replaced in the resources of the test phases</h4>
+<div class="paragraph">
+<p><code>grails-app/conf</code> is also a resource directory of every test phase, such as <code>integrationTest</code> or a <code>functionalTest</code>
+phase declared in <code>build.gradle</code>, and the resources task of the phase, such as <code>processIntegrationTestResources</code>, copied
+its <code>application.yml</code> without replacing the <code>@info.app.name@</code>, <code>@info.app.version@</code> and <code>@info.app.grailsVersion@</code>
+tokens, which <code>processResources</code> replaces in the main resources. That copy comes first on the classpath of the tests of
+the phase, so <code>info.app.name</code>, <code>info.app.version</code> and <code>info.app.grailsVersion</code>, and the name, version and Grails
+version of <code>grailsApplication.metadata</code>, were the tokens there, and whenever the application started, every plugin was
+logged as possibly not compatible with the Grails version <code>@info.app.grailsVersion@</code>.</p>
+</div>
+<div class="paragraph">
+<p>The resources task of each test phase now replaces these tokens as <code>processResources</code> does, in the <code><strong>.groovy</code>, <code></strong>.yml</code>
+and <code>*.xml</code> files of the resources of the phase that contain one, so the tests read the values of the application. The
+other files are copied unchanged. <code>grails-app/conf</code> stays a resource directory of the test phases, so they get the same
+files as before, including the <code>spring/resources.groovy</code> of a plugin, which <code>processResources</code> of a plugin leaves out.
+<code>processResources</code> and the resources tasks of the test phases run again when the name or version of the project or the
+Grails version changes. Before, <code>processResources</code> could stay up to date and keep the old values in <code>application.yml</code>.</p>
+</div>
+<div class="paragraph">
+<p>No setting keeps the tokens: a test that expects them gets the values of the application instead.</p>
+</div>
 </div>
 </div>
 
@@ -14893,9 +14945,9 @@ as before.</p>
 the application (the project directory in development, the web application in a WAR). A name whose path reaches above
 that directory with <code>..</code> segments, such as the view <code>../../../main</code> given to <code>render</code>, or that contains <code>%</code>, now names
 no view, as a view that does not exist does. Nor does a name that a resource loader would read as a location of its own,
-such as <code>file:</code> or <code>classpath:</code> followed by a path, rather than as a path in the application, and <code>/WEB-INF</code> is removed
-from the start of a name only where a <code>/</code> or <code>\</code> follows it, or where it is the whole name. A name that uses <code>..</code> and
-stays within it, such as <code>../shared/main</code>, works as before.</p>
+such as <code>file:</code> or <code>classpath:</code> followed by a path, rather than as a path in the application, also once <code>/WEB-INF</code> or
+<code>grails-app/views</code> is removed from its start. A name that uses <code>..</code> and stays within it, such as <code>../shared/main</code>, works
+as before.</p>
 </div>
 </div>
 <div class="sect3">
@@ -14940,6 +14992,29 @@ before it upgrades, and</p>
 upgrades, for example to write them out with a text or JSON layout.</p>
 </li>
 </ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_the_info_app_tokens_are_replaced_in_the_integration_test_resources">The <code>@info.app.*@</code> tokens are replaced in the integration test resources</h4>
+<div class="paragraph">
+<p><code>grails-app/conf</code> is also a resource directory of the integration tests, and <code>processIntegrationTestResources</code> copied
+its <code>application.yml</code> without replacing the <code>@info.app.name@</code>, <code>@info.app.version@</code> and <code>@info.app.grailsVersion@</code>
+tokens, which <code>processResources</code> replaces in the main resources. That copy comes first on the classpath of the
+integration tests, so <code>info.app.name</code>, <code>info.app.version</code> and <code>info.app.grailsVersion</code>, and the name, version and
+Grails version of <code>grailsApplication.metadata</code>, were the tokens there, and whenever the application started, every
+plugin was logged as possibly not compatible with the Grails version <code>@info.app.grailsVersion@</code>.</p>
+</div>
+<div class="paragraph">
+<p><code>processIntegrationTestResources</code> now replaces these tokens as <code>processResources</code> does, in the <code><strong>.groovy</code>, <code></strong>.yml</code> and
+<code>*.xml</code> files of the integration test resources that contain one, so the integration tests read the values of the
+application. The other files are copied unchanged. <code>grails-app/conf</code> stays a resource directory of the integration
+tests, so they get the same files as before, including the <code>spring/resources.groovy</code> of a plugin, which
+<code>processResources</code> of a plugin leaves out. <code>processResources</code> and <code>processIntegrationTestResources</code> run again when the
+name or version of the project or the Grails version changes. Before, <code>processResources</code> could stay up to date and keep
+the old values in <code>application.yml</code>.</p>
+</div>
+<div class="paragraph">
+<p>No setting keeps the tokens: a test that expects them gets the values of the application instead.</p>
 </div>
 </div>
 </div>
