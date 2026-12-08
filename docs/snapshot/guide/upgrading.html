@@ -7174,7 +7174,7 @@ Team.createCriteria().list { join(<span class="string"><span class="delimiter">'
 <div class="sect3">
 <h4 id="_a_setting_makes_a_sort_by_an_association_to_a_single_instance_keep_every_instance_with_hibernate_7">A setting makes a sort by an association to a single instance keep every instance with Hibernate 7</h4>
 <div class="paragraph">
-<p>With GORM for Hibernate 7, a sort by a property of an association, such as <code>Book.list(sort: 'author.name')</code>, read the property through the association path, which Hibernate joins with an inner join. The sort therefore leaves out the instances whose association is <code>null</code>. That is unchanged by default. As of Grails 8.0.1, the <code>grails.gorm.leftJoinAssociationSort</code> setting, which GORM for Hibernate 5 reads as well, makes a sort by an association to a single instance join the association with a left join, so that such a sort no longer changes which instances a query returns. The setting does not change a sort by a collection, which is described below. To enable it:</p>
+<p>With GORM for Hibernate 7, a sort by a property of an association, such as <code>Book.list(sort: 'author.name')</code>, read the property through the association path, which Hibernate joins with an inner join. The sort therefore leaves out the instances whose association is <code>null</code>. That is unchanged by default. As of Grails 8.0.1, the <code>grails.gorm.leftJoinAssociationSort</code> setting, which GORM for Hibernate 5 reads as well, makes a sort by an association to a single instance join the association with a left join, so that such a sort no longer changes which instances a query returns. The setting changes a sort by a collection only where the query fetches the collection and sorts by an association of its elements, as described below. To enable it:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -7204,7 +7204,7 @@ Team.createCriteria().list { join(<span class="string"><span class="delimiter">'
 <p>An inner join that a query requests for an association to a single instance, with <code>join('author', JoinType.INNER)</code> or <code>fetch: [author: JoinType.INNER]</code>, now also applies to <code>count()</code>, to the <code>totalCount</code> of a paged list and to a query with projections. They counted or returned the instances without the association, which the list itself leaves out. To count those instances as before, request the join only for the query that lists them.</p>
 </li>
 <li>
-<p>A sort by a property of a collection, such as <code>sort: 'tags.name'</code>, works as it does with Hibernate 5 without the setting. It joins the collection with an inner join, with or without the setting, and leaves out the instances whose collection is empty; with Hibernate 5, the setting keeps them. <code>list</code> and a criteria query return an instance once for each element of its collection, as with Hibernate 5. A where query, a detached criteria and a dynamic finder return an instance once from the rows that they read; they returned it once for each element. <code>max</code> and <code>offset</code> page through the rows of the elements, and <code>count</code> and the <code>totalCount</code> of a paged list count those rows, so a page of a where query can hold fewer instances than its total counts: for two authors with two books each, <code>Author.where { name ==~ '%' }.list(max: 10, sort: 'books.title')</code> returns the two authors and a <code>totalCount</code> of 4. An association after the collection on the sort path, as in <code>sort: 'books.publisher.name'</code>, is joined with an inner join as well, with or without the setting, so a book without a publisher has no row; with Hibernate 5, the setting keeps its row. A query that fetches a collection, as <code>fetch: [tags: 'join']</code>, <code>join('tags')</code> or a join type requested for the collection do, also one behind an association to a single instance, such as <code>fetch: ['author.books': 'join']</code>, returns each instance once, and <code>count</code> and the <code>totalCount</code> count the instances. When the criteria of the query join a collection as well, with <code>createAlias</code>, an association block or a criterion on a property of the collection, <code>count</code> and the <code>totalCount</code> count the rows of those joins, which the pages go through, as on 8.0.0. Next to <code>join</code> of the same collection, as in <code>join('members'); createAlias('members', 'm', 1); order('m.badge.name')</code>, they count the rows of the alias as well, as the <code>totalCount</code> does with Hibernate 5, where 8.0.0 counted fewer: 2 where this gives 3, for a team with two members and a team with one. A bag that the join of another collection would multiply is loaded after such a query instead, as described for requested join types below, so the query pages through and counts the rows of the other collection. A query that fetches the collection it sorts by with <code>'join'</code> or <code>'eager'</code>, as in <code>Author.where { name ==~ '%' }.list(sort: 'books.title', fetch: [books: 'join'])</code>, sorts through the left join of that fetch, so it also returns the instances whose collection is empty, with or without the setting. For paging without repeated instances, sort by a property of the queried class or of a to-one association instead. <code>Book.list(sort: 'tags.name')</code> failed with a <code>PathException</code> and now works.</p>
+<p>A sort by a property of a collection, such as <code>sort: 'tags.name'</code>, works as it does with Hibernate 5 without the setting. It joins the collection with an inner join, with or without the setting, and leaves out the instances whose collection is empty; with Hibernate 5, the setting keeps them. <code>list</code> and a criteria query return an instance once for each element of its collection, as with Hibernate 5. A where query, a detached criteria and a dynamic finder return an instance once from the rows that they read; they returned it once for each element. <code>max</code> and <code>offset</code> page through the rows of the elements, and <code>count</code> and the <code>totalCount</code> of a paged list count those rows, so a page of a where query can hold fewer instances than its total counts: for two authors with two books each, <code>Author.where { name ==~ '%' }.list(max: 10, sort: 'books.title')</code> returns the two authors and a <code>totalCount</code> of 4. An association after the collection on the sort path, as in <code>sort: 'books.publisher.name'</code>, is joined with an inner join as well, so a book without a publisher has no row; with Hibernate 5, the setting keeps its row. A query that fetches a collection, as <code>fetch: [tags: 'join']</code>, <code>join('tags')</code> or a join type requested for the collection do, also one behind an association to a single instance, such as <code>fetch: ['author.books': 'join']</code>, returns each instance once, and <code>count</code> and the <code>totalCount</code> count the instances. When the criteria of the query join a collection as well, with <code>createAlias</code>, an association block or a criterion on a property of the collection, <code>count</code> and the <code>totalCount</code> count the rows of those joins, which the pages go through, as on 8.0.0. Next to <code>join</code> of the same collection, as in <code>join('members'); createAlias('members', 'm', 1); order('m.badge.name')</code>, they count the rows of the alias as well, as the <code>totalCount</code> does with Hibernate 5, where 8.0.0 counted fewer: 2 where this gives 3, for a team with two members and a team with one. A bag that the join of another collection would multiply is loaded after such a query instead, as described for requested join types below, so the query pages through and counts the rows of the other collection. A query that fetches the collection it sorts by with <code>'join'</code>, <code>'eager'</code> or <code>JoinType.LEFT</code>, as in <code>Author.where { name ==~ '%' }.list(sort: 'books.title', fetch: [books: 'join'])</code>, sorts through the left join of that fetch, so it also returns the instances whose collection is empty, with or without the setting. When such a query sorts by an association of the elements, as with <code>sort: 'books.publisher.name'</code>, that association is joined with an inner join, which leaves those instances out, unless the setting is enabled: the association is then joined with a left join, and the query keeps them. For paging without repeated instances, sort by a property of the queried class or of a to-one association instead. <code>Book.list(sort: 'tags.name')</code> failed with a <code>PathException</code> and now works.</p>
 </li>
 <li>
 <p>An <code>order</code> inside an association block of a criteria query, such as <code>author { order('name') }</code>, now sorts the query by that property of the association, through the join of the block, as with Hibernate 5. It was ignored. This also applies inside <code>and</code>, <code>or</code> and <code>not</code>, and the order keeps its place among the orders of the query. The block of a collection, as in <code>books { order('title') }</code>, fetches the collection, so such a query returns each instance once, as on 8.0.0, where Hibernate 5 returns it once for each element. An order in a block that names no property of the association now fails with an <code>IllegalArgumentException</code>, as it does outside a block. In a query that selects distinct values of a property, grouped values or aggregates, such as a query with a <code>distinct</code>, <code>groupProperty</code> or <code>max</code> projection, most databases reject an order by a value that the query does not select, so such a query with an order in a block now fails at the database, as with Hibernate 5. Both orders were ignored. Remove such an order to get the previous result.</p>
@@ -7213,7 +7213,7 @@ Team.createCriteria().list { join(<span class="string"><span class="delimiter">'
 <p>A query that selects a property of an association with <code>property</code>, <code>distinct</code> or <code>groupProperty</code> and sorts by the same property is ordered by the selected value, as before, and so still returns only the instances that have the association. The same holds for a query that selects the association itself and sorts by one of its properties, such as <code>distinct('author')</code> with <code>order('author.name')</code>.</p>
 </li>
 <li>
-<p>The criteria builder now evaluates the closure of <code>and</code>, <code>or</code> and <code>not</code> itself, as it evaluates every other closure of a criteria query, so an association block inside one of them joins its association as a block outside it does. A join type given to such a block, as in <code>or { author(1) { &#8230;&#8203; } }</code> for a left join, was ignored and is now applied. Without a join type, such a block still joins its association with an inner join, except the block of a self-referencing association, such as <code>or { manager { &#8230;&#8203; } }</code> on an <code>Employee</code> with a <code>manager</code>: it is now joined with a left join, as it is outside a junction and as with Hibernate 5, so the criteria of the junction can match the instances whose association is <code>null</code>. For example, <code>Employee.withCriteria { or { manager { eq('name', 'Ann') }; eq('name', 'Ann') } }</code> now also returns Ann when she has no manager, where 8.0.0 left her out. To keep the inner join, give the block the join type <code>0</code>, as in <code>manager(0) { &#8230;&#8203; }</code>. A join type that the query requests for the association, before or after the junction, as with <code>join('manager', JoinType.INNER)</code> or <code>createAlias('manager', 'm', 0)</code>, still applies to a block inside the junction, as with Hibernate 5. For a block inside another block, that is the join type that the query requests for the path of the block, as <code>join('team.club', JoinType.LEFT)</code> does for the <code>club</code> block of <code>Player.withCriteria { or { team { club(0) { eq('name', 'Arsenal') } }; eq('name', 'u1') } }</code>. It also takes the place of a join type that the block gives, as on 8.0.0 and with Hibernate 5, so <code>join('club', JoinType.LEFT); or { club(0) { eq('name', 'Arsenal') }; isNull('club') }</code> keeps the left join and returns the teams without a club. Unlike a block outside a junction, such a block does not fetch its association, as on 8.0.0, so <code>or { books { &#8230;&#8203; }; tags { &#8230;&#8203; } }</code> can restrict by two collections that are bags.</p>
+<p>The criteria builder now evaluates the closure of <code>and</code>, <code>or</code> and <code>not</code> itself, as it evaluates every other closure of a criteria query, so an association block inside one of them joins its association as a block outside it does. A join type given to such a block, as in <code>or { author(1) { &#8230;&#8203; } }</code> for a left join, was ignored and is now applied. Without a join type, such a block still joins its association with an inner join, except the block of a self-referencing association, such as <code>or { manager { &#8230;&#8203; } }</code> on an <code>Employee</code> with a <code>manager</code>: it is now joined with a left join, as it is outside a junction and as with Hibernate 5, so the criteria of the junction can match the instances whose association is <code>null</code>. For example, <code>Employee.withCriteria { or { manager { eq('name', 'Ann') }; eq('name', 'Ann') } }</code> now also returns Ann when she has no manager, where 8.0.0 left her out. To keep the inner join, give the block the join type <code>0</code>, as in <code>manager(0) { &#8230;&#8203; }</code>. A block that names an alias, as in <code>or { manager('m') { &#8230;&#8203; } }</code>, keeps the inner join of 8.0.0. A join type that the query requests for the association, before or after the junction, as with <code>join('manager', JoinType.INNER)</code> or <code>createAlias('manager', 'm', 0)</code>, still applies to a block inside the junction, as with Hibernate 5. For a block inside another block, that is the join type that the query requests for the path of the block, as <code>join('team.club', JoinType.LEFT)</code> does for the <code>club</code> block of <code>Player.withCriteria { or { team { club(0) { eq('name', 'Arsenal') } }; eq('name', 'u1') } }</code>. It also takes the place of a join type that the block gives, as on 8.0.0 and with Hibernate 5, so <code>join('club', JoinType.LEFT); or { club(0) { eq('name', 'Arsenal') }; isNull('club') }</code> keeps the left join and returns the teams without a club. Every block of an association uses one join, so the join type of a block inside a junction is also the join type of a later block of the association that names no join type, as with Hibernate 5: after <code>or { club(1) { eq('name', 'Arsenal') }; eq('name', 'u1') }</code>, a <code>club { isNull('name') }</code> block also matches the teams without a club, where 8.0.0 matched no team. To require the club there as before, leave the join type out of the block inside the junction, or put the block that names no join type before the junction: a block before the junction that names no join type keeps its join, as on 8.0.0 and with Hibernate 5, so <code>club { isNull('name') }; or { club(1) { eq('name', 'Arsenal') }; eq('name', 'u1') }</code> still requires a club, and the join type of the block inside the junction is not applied. It is not applied next to a criterion on a dotted property through the association either, such as <code>isNull('club.name')</code> before or after the junction, which requires the club as on 8.0.0; request the join type for the query, with <code>join('club', JoinType.LEFT)</code>, to have such a criterion match the teams without a club. Unlike a block outside a junction, such a block does not fetch its association, as on 8.0.0, so <code>or { books { &#8230;&#8203; }; tags { &#8230;&#8203; } }</code> can restrict by two collections that are bags.</p>
 </li>
 </ul>
 </div>
@@ -7271,7 +7271,7 @@ Team.createCriteria().list { join(<span class="string"><span class="delimiter">'
 <p>Static <code>list</code> can fetch a nested collection together with its owner, for example <code>Player.list(fetch: ['team.players': 'join'], max: 2)</code>. A requested bag fetch that would be multiplied by another collection join is initialized separately before the result is returned. This preserves complete bag contents without repeated elements, but can issue one extra query per root and deferred collection. Such a <code>list</code> lists each instance once, as with Hibernate 5, also when it sorts by another collection, as in <code>Team.list(max: 2, sort: 'trophies.name', fetch: [members: 'join'])</code>: <code>max</code> and <code>offset</code> then page through the rows of the join of the sort and <code>totalCount</code> counts those rows, so a two-row page can hold a single instance. 8.0.0 paged through the instances there and held each element of the bag once for each element of the sorted collection. With a join type in the <code>fetch</code> argument, as in <code>Team.list(max: 2, sort: 'trophies.name', fetch: [members: JoinType.LEFT])</code>, 8.0.0 listed the instance once for each row of the sort instead: with a team A that has two trophies and a team B that has one, the pages were <code>[A, A]</code> and <code>[B]</code>, and the list without <code>max</code> held A, A and B. Such a list now lists each instance once. The existing restriction on fetching two bags together remains.</p>
 </li>
 <li>
-<p>A query that fetches a collection and sorts by an association of its elements, such as <code>Team.createCriteria().list { join('players'); order('players.contract.name') }</code>, now loads the collection after the query, so it holds all of its elements. The inner join of the sort left the players without a contract out of the fetched collection. The same holds for <code>join</code> with a join type, for a detached criteria and a where query, for a dynamic finder with <code>fetch: [players: 'join']</code>, for the <code>fetch</code> argument of a criteria <code>list</code>, and for a static <code>list</code> whose <code>fetch</code> argument has a join type or fetches a collection declared as <code>Collection</code>. The query still returns only the teams with a player that has a contract, and the total of a page counts those teams. <code>max</code> and <code>offset</code> page through those teams as well, as when the query fetched the collection: the query reads the rows of all of them and the page is taken from the teams, so such a page is not limited in SQL. The same holds when the list fetches a longer path through the collection, as with <code>fetch: ['players.agent': JoinType.LEFT]</code>. This can issue one query per returned instance. A <code>scroll</code> with a left join of the collection, as in <code>join('players', JoinType.LEFT)</code>, still fetches it with the query, as before, so the collection of an instance that it returns holds only the elements with the association, also with a left join of a longer path through the collection, as in <code>join('players.agent', JoinType.LEFT)</code>, as with Hibernate 5, where 8.0.0 left that collection to be read. A <code>scroll</code> whose <code>join</code> of the collection, or of a longer path through it, has no join type or an inner join leaves the collection to be read, so it holds all of its elements, as with Hibernate 5; 8.0.0 fetched it for <code>join('players')</code> and held only the elements with the association. A static <code>list</code> that fetches a <code>Set</code> or a <code>List</code> with <code>'join'</code> or <code>'eager'</code> and sorts in this way is unchanged: its collection still holds only the elements with the association. To get the complete collection there, give the <code>fetch</code> argument a join type, as in <code>Team.list(sort: 'players.contract.name', fetch: [players: JoinType.LEFT])</code>.</p>
+<p>A query that fetches a collection and sorts by an association of its elements, such as <code>Team.createCriteria().list { join('players'); order('players.contract.name') }</code>, now loads the collection after the query, so it holds all of its elements. The inner join of the sort left the players without a contract out of the fetched collection. The same holds for <code>join</code> with a join type, for a detached criteria and a where query, for a dynamic finder with <code>fetch: [players: 'join']</code>, for the <code>fetch</code> argument of a criteria <code>list</code>, and for a static <code>list</code> whose <code>fetch</code> argument has a join type or fetches a collection declared as <code>Collection</code>. The query still returns only the teams with a player that has a contract, and the total of a page counts those teams. <code>max</code> and <code>offset</code> page through those teams as well, as when the query fetched the collection: the query reads the rows of all of them and the page is taken from the teams, so such a page is not limited in SQL. The same holds when the list fetches a longer path through the collection, as with <code>fetch: ['players.agent': JoinType.LEFT]</code>. This can issue one query per returned instance. A <code>scroll</code> with a left join of the collection, as in <code>join('players', JoinType.LEFT)</code>, still fetches it with the query, as before, so the collection of an instance that it returns holds only the elements with the association, also with a left join of a longer path through the collection, as in <code>join('players.agent', JoinType.LEFT)</code>, as with Hibernate 5, where 8.0.0 left that collection to be read. A <code>scroll</code> whose <code>join</code> of the collection, or of a longer path through it, has no join type or an inner join leaves the collection to be read, so it holds all of its elements, as with Hibernate 5; 8.0.0 fetched it for <code>join('players')</code> and held only the elements with the association. A static <code>list</code> that fetches a <code>Set</code> or a <code>List</code> with <code>'join'</code> or <code>'eager'</code> and sorts in this way is unchanged: its collection still holds only the elements with the association, unless the setting is enabled, whose left join of the association keeps every element. To get the complete collection there, give the <code>fetch</code> argument a join type, as in <code>Team.list(sort: 'players.contract.name', fetch: [players: JoinType.LEFT])</code>.</p>
 </li>
 <li>
 <p><code>findWhere</code> and <code>findAllWhere</code> with a join type in the <code>fetch</code> argument and without a <code>sort</code> still apply an entity graph given as the <code>jakarta.persistence.loadgraph</code> or <code>jakarta.persistence.fetchgraph</code> hint. The graph can be given as text as well. When the graph names a collection, also in a subgraph, next to a collection that the <code>fetch</code> argument fetches, and one of the two is declared as <code>Collection</code>, or is a <code>List</code> that Hibernate maps as a bag, as with <code>@Bag</code>, the collection of the <code>fetch</code> argument is loaded after the query, which can issue one query per returned instance. A call with a <code>sort</code> applies no entity graph, as 8.0.0 applied none to a sorted call and as with Hibernate 5, which applies none to <code>findWhere</code> and <code>findAllWhere</code>: the associations that the graph names are left to be read, a bag that the graph names holds each element once, and the pages are those of the call without the graph. A graph that itself names two such collections still fails with a <code>MultipleBagFetchException</code>, as before.</p>
@@ -7839,6 +7839,73 @@ configuration, now takes effect on the first run instead of when the configurati
 cache and as Grails 7 passes them. To keep the earlier result, leave the property out of the command.</p>
 </li>
 </ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_the_info_app_tokens_get_the_version_that_the_build_script_sets_however_early_processresources_is_realized">The <code>@info.app.*@</code> tokens get the version that the build script sets, however early <code>processResources</code> is realized</h4>
+<div class="paragraph">
+<p><code>processResources</code> replaces the <code>@info.app.name@</code>, <code>@info.app.version@</code> and <code>@info.app.grailsVersion@</code> tokens in the
+resources, such as <code>application.yml</code>. It read the name and version of the project when the task was configured, which
+is when the build first realizes it. A build script that realized the task before it set <code>version</code>, for example with
+<code>tasks.withType(ProcessResources) { &#8230;&#8203; }</code> or <code>tasks.named('processResources').get()</code> above <code>version = '1.2.3'</code>, got
+<code>unspecified</code> as <code>info.app.version</code>, and so as the version of <code>grailsApplication.metadata</code>, with and without the
+configuration cache.</p>
+</div>
+<div class="paragraph">
+<p>As of Grails 8.0.1 <code>processResources</code> reads the tokens when it runs, so it gets the version that the build script sets,
+however early the build realizes the task. The values of the tokens are still the inputs of the task, under the same
+names.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A build that sets <code>version</code> in <code>gradle.properties</code>, as a generated application does, or before it realizes
+<code>processResources</code>, gets the same values as before.</p>
+</li>
+<li>
+<p>No compatibility setting is needed: <code>unspecified</code> is the version of a build that sets none, and the token now gets
+the version that the build sets.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_the_database_cleanup_settings_given_to_gradle_reach_the_tests">The database cleanup settings given to Gradle reach the tests</h4>
+<div class="paragraph">
+<p>The guide turns on the cleanup report and the placement check of <code>@DatabaseCleanup</code> with
+<code>./gradlew integrationTest -Dgrails.testing.cleanup.debug=true -Dgrails.testing.cleanup.validate=true</code>. The Grails
+Gradle plugin passes a <code>grails.</code> system property given to Gradle on to the tests without that prefix, here as
+<code>testing.cleanup.debug</code> and <code>testing.cleanup.validate</code>, but the cleanup read only the full names, so the command printed
+no report and checked nothing. As of Grails 8.0.1 the cleanup also reads the names without the prefix, when the tests
+do not get the property under its full name.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>With <code>-Dgrails.testing.cleanup.validate=true</code> given to Gradle, a specification that has <code>@DatabaseCleanup</code> on a method
+that is not a feature method, such as <code>setup()</code> or <code>cleanupSpec()</code>, and not on its class, now fails with an
+<code>IllegalStateException</code> that names the method. Previously it ran, and the annotation on that method had no effect.
+Move the annotation to the feature methods that need the cleanup, or to the class.</p>
+</li>
+<li>
+<p>With <code>-Dgrails.testing.cleanup.debug=true</code> given to Gradle, the tests now print the cleanup report after each cleanup.</p>
+</li>
+<li>
+<p>A property that the tests get under its full name decides, as before, whatever is given to Gradle: one that a test
+task sets with <code>systemProperty('grails.testing.cleanup.validate', 'false')</code>, or one given to an IDE&#8217;s test runner as a
+JVM option. To keep the earlier result, leave the property out of the Gradle command, or set it to <code>false</code> on the test
+task.</p>
+</li>
+<li>
+<p>With the validation on, a feature method annotated with <code>@DatabaseCleanup</code> is now accepted. The check compared the
+names of the features with the names of the methods that Spock generates for them, so it rejected every annotated
+feature method, also when the validation was turned on under the full name.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>No compatibility setting is needed to keep the earlier result: the two properties already turn the report and the check
+on and off, and a test task that sets one to <code>false</code> under its full name keeps it off.</p>
 </div>
 </div>
 </div>
@@ -9259,7 +9326,9 @@ and <code>*.xml</code> files of the resources of the phase that contain one, so 
 other files are copied unchanged. <code>grails-app/conf</code> stays a resource directory of the test phases, so they get the same
 files as before, including the <code>spring/resources.groovy</code> of a plugin, which <code>processResources</code> of a plugin leaves out.
 <code>processResources</code> and the resources tasks of the test phases run again when the name or version of the project or the
-Grails version changes. Before, <code>processResources</code> could stay up to date and keep the old values in <code>application.yml</code>.</p>
+Grails version changes. Before, <code>processResources</code> could stay up to date and keep the old values in <code>application.yml</code>.
+Like <code>processResources</code> as of Grails 7.0.18, the resources tasks of the test phases read the tokens when they run, so
+they get the version that the build script sets, however early the build realizes them.</p>
 </div>
 <div class="paragraph">
 <p>No setting keeps the tokens: a test that expects them gets the values of the application instead.</p>
@@ -11776,6 +11845,61 @@ the old values in <code>application.yml</code>.</p>
 </div>
 <div class="paragraph">
 <p>No setting keeps the tokens: a test that expects them gets the values of the application instead.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_the_info_app_tokens_get_the_version_that_the_build_script_sets_however_early_their_task_is_realized">The <code>@info.app.*@</code> tokens get the version that the build script sets, however early their task is realized</h4>
+<div class="paragraph">
+<p><code>processResources</code> read the name and version of the project for the <code>@info.app.*@</code> tokens when the task was configured,
+which is when the build first realizes it. A build script that realized the task before it set <code>version</code>, for example
+with <code>tasks.withType(ProcessResources) { &#8230;&#8203; }</code> or <code>tasks.named('processResources').get()</code> above
+<code>version = '1.2.3'</code>, got <code>unspecified</code> as <code>info.app.version</code> in <code>application.yml</code>, and so as the version of
+<code>grailsApplication.metadata</code>.</p>
+</div>
+<div class="paragraph">
+<p><code>processResources</code> now reads the tokens when it runs, so it gets the version that the build script sets, however early
+the build realizes it. <code>processIntegrationTestResources</code>, which replaces the tokens as of 7.0.18 (see above), reads
+them in the same way. A build that sets <code>version</code> in <code>gradle.properties</code>, as a generated application does, or before it
+realizes <code>processResources</code>, gets the same values as before. No setting keeps the old value.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_the_database_cleanup_settings_given_to_gradle_reach_the_tests">The database cleanup settings given to Gradle reach the tests</h4>
+<div class="paragraph">
+<p>The guide turns on the cleanup report and the placement check of <code>@DatabaseCleanup</code> with
+<code>./gradlew integrationTest -Dgrails.testing.cleanup.debug=true -Dgrails.testing.cleanup.validate=true</code>. The Grails
+Gradle plugin passes a <code>grails.</code> system property given to Gradle on to the tests without that prefix, here as
+<code>testing.cleanup.debug</code> and <code>testing.cleanup.validate</code>, but the cleanup read only the full names, so the command printed
+no report and checked nothing. As of Grails 7.0.18 the cleanup also reads the names without the prefix, when the tests
+do not get the property under its full name.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>With <code>-Dgrails.testing.cleanup.validate=true</code> given to Gradle, a specification that has <code>@DatabaseCleanup</code> on a method
+that is not a feature method, such as <code>setup()</code> or <code>cleanupSpec()</code>, and not on its class, now fails with an
+<code>IllegalStateException</code> that names the method. Previously it ran, and the annotation on that method had no effect.
+Move the annotation to the feature methods that need the cleanup, or to the class.</p>
+</li>
+<li>
+<p>With <code>-Dgrails.testing.cleanup.debug=true</code> given to Gradle, the tests now print the cleanup report after each cleanup.</p>
+</li>
+<li>
+<p>A property that the tests get under its full name decides, as before, whatever is given to Gradle: one that a test
+task sets with <code>systemProperty('grails.testing.cleanup.validate', 'false')</code>, or one given to an IDE&#8217;s test runner as a
+JVM option. To keep the earlier result, leave the property out of the Gradle command, or set it to <code>false</code> on the test
+task.</p>
+</li>
+<li>
+<p>With the validation on, a feature method annotated with <code>@DatabaseCleanup</code> is now accepted. The check compared the
+names of the features with the names of the methods that Spock generates for them, so it rejected every annotated
+feature method, also when the validation was turned on under the full name.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>No compatibility setting is needed to keep the earlier result: the two properties already turn the report and the check
+on and off, and a test task that sets one to <code>false</code> under its full name keeps it off.</p>
 </div>
 </div>
 </div>
