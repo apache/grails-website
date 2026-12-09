@@ -6733,6 +6733,56 @@ for template renders:</p>
 <a href="theWebLayer.html#definingInterceptors">Defining Interceptors</a>.</p>
 </div>
 </div>
+<div class="sect3">
+<h4 id="_85_gorm_for_mongodb_stores_a_string_id_as_an_objectid">85. GORM for MongoDB Stores a <code>String</code> id as an ObjectId</h4>
+<div class="paragraph">
+<p>The default of <code>grails.mongodb.stringIds.defaultStoredAs</code> changed from <code>string</code> to <code>objectid</code>. A domain class
+that declares <code>String id</code> without a <code>storedAs</code> of its own in its <code>mapping</code> now persists <code>_id</code> as a BSON
+<code>ObjectId</code>. By default, Grails 7 wrote it as a BSON <code>String</code>.</p>
+</div>
+<div class="paragraph">
+<p>Application code is unaffected: the <code>id</code> property is still the 24-character hex <code>String</code>, and <code>get</code>,
+<code>findAllByIdInList</code>, updates and deletes still accept hex strings. What changes is the BSON type that is written
+to and matched in the database, so new documents get an <code>ObjectId</code> <code>_id</code>.</p>
+</div>
+<div class="paragraph">
+<p>This is a data-compatibility change. Documents that Grails 7 saved with a BSON <code>String</code> <code>_id</code> are no longer matched
+by id lookups. An application whose collections already hold such documents either keeps the previous default:</p>
+</div>
+<div class="listingblock">
+<div class="title">application.yml</div>
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">grails</span>:
+    <span class="key">mongodb</span>:
+        <span class="key">stringIds</span>:
+            <span class="key">defaultStoredAs</span>: <span class="string"><span class="content">string</span></span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>or migrates the stored <code>_id</code> values to <code>ObjectId</code>. Because <code>_id</code> is immutable, each document has to be inserted
+again under the converted id rather than updated in place.</p>
+</div>
+<div class="paragraph">
+<p>A <code>storedAs</code> in the <code>mapping</code> of a domain class always wins over the global setting. A domain class keyed by a
+natural string value, such as a slug, an email address or a UUID, which is not valid ObjectId hex, should keep its
+<code>_id</code> a <code>String</code> explicitly:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="type">class</span> <span class="class">UserProfile</span> {
+    <span class="predefined-type">String</span> id   <span class="comment">// e.g. &quot;jsmith@example.com&quot;</span>
+
+    <span class="directive">static</span> mapping = {
+        id <span class="key">generator</span>: <span class="string"><span class="delimiter">'</span><span class="content">assigned</span><span class="delimiter">'</span></span>, <span class="key">storedAs</span>: <span class="predefined-type">String</span>
+    }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>See <a href="../grails-data/mongodb/manual/index.html#upgradeNotes">Upgrade Notes</a> and
+<a href="../grails-data/mongodb/manual/index.html#idGeneration">Identity Generation</a> in the GORM for MongoDB guide.</p>
+</div>
+</div>
 </div>
 <div class="sect2">
 <h3 id="grails-8-0-1">Grails 8.0.1</h3>
@@ -8883,7 +8933,7 @@ LocalDateTime modified</code></pre>
 <div class="sect5">
 <h6 id="_backward_compatibility_2">Backward Compatibility</h6>
 <div class="paragraph">
-<p>This feature is <strong>disabled by default</strong> (<code>false</code>), ensuring complete backward compatibility. Existing applications will continue to work without any changes. Enable the feature only when you need namespace-specific scaffolded template support.</p>
+<p>This feature is <strong>disabled by default</strong> (<code>false</code>), ensuring complete backward compatibility. Existing applications will continue to work without any changes. Enable the feature only when you need namespace-specific scaffolded template support. The setting is listed with the other settings of this kind in <a href="upgrading.html#compatibilitySettings">Compatibility Settings</a>.</p>
 </div>
 </div>
 </div>
@@ -10778,10 +10828,10 @@ web.plugin.version - grails-profile-web-plugin.version</pre>
 <p>From Grails 7.0.11 onwards, the CLIs (<code>grails-shell-cli</code> and <code>grails-forge-cli</code>) and the <a href="https://start.grails.org">Grails Forge website</a> no longer include several previously generated properties in <code>application.yml</code>.</p>
 </div>
 <div class="paragraph">
-<p>Most of the removed entries simply restated framework defaults, so omitting them reduces clutter without changing behavior. However, <code>grails.urlmapping.cache.maxsize</code> is a special case: older generated applications explicitly set it to <code>1000</code>, while the framework default is now <code>5000</code>. If you want to preserve the older generated cache size, keep that property in your application.</p>
+<p>The removed entries restated framework defaults or were redundant, so omitting them reduces clutter without changing behavior. This includes <code>grails.urlmapping.cache.maxsize</code>: older generated applications set it to <code>1000</code>, which is also the framework default.</p>
 </div>
 <div class="paragraph">
-<p>If the application you are upgrading relies on a custom value for any of the following properties, or if you want to preserve the previous generated value of <code>grails.urlmapping.cache.maxsize</code>, keep that setting in your <code>application.yml</code> file.</p>
+<p>If the application you are upgrading relies on a custom value for any of the following properties, keep that setting in your <code>application.yml</code> file.</p>
 </div>
 <div class="paragraph">
 <p>These are the properties that were removed from generated <code>application.yml</code> files:</p>
@@ -10805,7 +10855,7 @@ web.plugin.version - grails-profile-web-plugin.version</pre>
             - <span class="string"><span class="content">Trident</span></span>
   <span class="key">urlmapping</span>:
     <span class="key">cache</span>:
-      <span class="key">maxsize</span>: <span class="string"><span class="content">1000</span></span> <span class="comment"># Attention! framework default: 5000</span>
+      <span class="key">maxsize</span>: <span class="string"><span class="content">1000</span></span> <span class="comment"># already framework default</span>
   <span class="key">views</span>:
     <span class="key">default</span>:
       <span class="key">codec</span>: <span class="string"><span class="content">html</span></span> <span class="comment"># redundant because GSP expressions already default to html encoding</span>
@@ -13259,6 +13309,15 @@ environments {
 <td class="tableblock halign-left valign-top"><p class="tableblock">not applicable; enums use their names</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">not applicable; enums use their names</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">8.0.0 removes the legacy format</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>grails.scaffolding.enableNamespaceViewDefaults</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">With <code>true</code>, a scaffolded controller with a namespace that has no view of its own in that namespace renders the scaffolded template of its namespace, such as <code>src/main/templates/scaffolding/admin/index.gsp</code>, rather than the non-namespaced view, such as <code>grails-app/views/event/index.gsp</code>. With <code>false</code>, the non-namespaced view is rendered, and the scaffolded template of the namespace is used only when no view exists. Applies to the scaffolding plugin. See <a href="upgrading.html#grails-7-1-0">Grails 7.1.0</a>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">7.1.0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">10.0.0; 9.0.0 turns it on</p></td>
 </tr>
 </tbody>
 </table>
