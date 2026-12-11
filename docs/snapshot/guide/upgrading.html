@@ -358,12 +358,12 @@ On an older Gradle version <code>compileGroovy</code> fails with a <code>NoSuchM
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="console">./gradlew wrapper --gradle-version 9.9.3</code></pre>
+<pre class="CodeRay highlight"><code data-lang="console">./gradlew wrapper --gradle-version 9.9.4</code></pre>
 </div>
 </div>
 <div class="paragraph">
 <p>Afterwards, check that the <code>distributionUrl</code> in <code>gradle/wrapper/gradle-wrapper.properties</code> points to the new version.
-Gradle 9 has breaking changes of its own that may affect your build scripts and other Gradle plugins you use; consult the <a href="https://docs.gradle.org/9.9.3/userguide/upgrading_major_version_9.html">Gradle 9 upgrade guide</a>.
+Gradle 9 has breaking changes of its own that may affect your build scripts and other Gradle plugins you use; consult the <a href="https://docs.gradle.org/9.9.4/userguide/upgrading_major_version_9.html">Gradle 9 upgrade guide</a>.
 See also <a href="#groovy-compiler-config-scripts">Generated Groovy Compiler Configuration Scripts</a> if your build assigns a Groovy compiler configuration script itself.</p>
 </div>
 </div>
@@ -6869,7 +6869,7 @@ In Groovy 5, <code>attrs.key</code>, <code>attrs['value']</code>, <code>attrs.ow
 <div class="sect3">
 <h4 id="_gradle_configuration_cache">Gradle Configuration Cache</h4>
 <div class="paragraph">
-<p>The Grails Gradle plugins of Grails 8.0, and the Asset Pipeline and Grails Publish plugins in the versions the Grails 8.0 BOM manages, support the <a href="https://docs.gradle.org/9.9.3/userguide/configuration_cache.html">Gradle configuration cache</a>.
+<p>The Grails Gradle plugins of Grails 8.0, and the Asset Pipeline and Grails Publish plugins in the versions the Grails 8.0 BOM manages, support the <a href="https://docs.gradle.org/9.9.4/userguide/configuration_cache.html">Gradle configuration cache</a>.
 Applications and plugins created with Grails 8.0 enable it in <code>gradle.properties</code>.</p>
 </div>
 <div class="paragraph">
@@ -8013,6 +8013,46 @@ that were added to the descriptor by hand.</p>
 <p>With <code>grails.databinding.denyByDefault</code> set to <code>true</code> nothing changes: a nested object is bound by its own white list, and a property named in an <code>include</code> list has all of its value bound.</p>
 </li>
 </ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_gsp_error_names_the_line_of_the_page_it_is_on">A GSP error names the line of the page it is on</h4>
+<div class="paragraph">
+<p>The line that an error in a GSP names was wrong for many pages. As of Grails 8.0.2 it is the line of the page:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>An expression, a tag or a scriptlet on the last line of a page that does not end with a line break was reported on line 1. It is reported on the last line.</p>
+</li>
+<li>
+<p>What follows a <code>&lt;%-- --%&gt;</code> or <code>%{-- --}%</code> comment could be reported on an earlier line than it is on, also after a comment of one line, and by more the longer the comments before it are. It is reported where it is.</p>
+</li>
+<li>
+<p>After an expression, a scriptlet or a tag attribute that spans several lines, an error the compiler finds and the line a stack trace is mapped to were later than the line they are on, by the line breaks inside it. They are on their line. An error inside a scriptlet or an expression of several lines, and the line a stack trace inside a scriptlet is mapped to, are the line of the page the code is on, not the line the scriptlet or the expression starts on. This holds for a <code>%{ }%</code> scriptlet too, whose line breaks still end no statement, except after a <code>/</code> or the word <code>assert</code> in its code, also in a string or a quoted name such as <code>m.'assert'</code> (a name that only contains assert, such as <code>assertValid</code>, does not count): up to the end of the scriptlet, or to a line break of HTML in it such as <code>&lt;br&gt;</code>, they are the line that <code>/</code> or <code>assert</code> is on. An error on the line after one whose code ends with a backslash is reported on the line of the backslash.</p>
+</li>
+<li>
+<p>In a page whose generated class has more than 1,000 lines, an error could be reported on a line that is not its own, and an error near the end of such a page on line 1. They are right for a page of any length.</p>
+</li>
+<li>
+<p>What is only found where the page ends, such as a tag or a block that is never closed, was reported on line 1 for a page that ends with a line break. It is reported on the last line of the page.</p>
+</li>
+<li>
+<p>An expression that is never closed, <code>${</code> without its <code>}</code>, was reported on the line the text in front of it starts on. It is reported on the line the expression starts on.</p>
+</li>
+<li>
+<p>A bracket that closes nothing in an expression, as in <code>${a]}</code>, failed with an <code>EmptyStackException</code>. It is a compile error that names its line.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>This is the line in the message of a <code>GroovyPagesException</code> and of a <code>GrailsTagException</code> (<code>on line [12]</code>, <code>[/book/show.gsp:12]</code>) and what their <code>getLineNumber()</code> returns. What a page renders is not changed. A precompiled page carries these lines, as arguments in its class and in the table of lines beside it, so the compiled pages of an application differ from those of earlier versions for the same source; they are compiled again when the application is built.</p>
+</div>
+<div class="paragraph">
+<p>A line of a page ends with a line feed. A carriage return by itself ends no line of a page, so a page that has carriage returns and no line feeds is one line, and every error in it is on line 1.</p>
+</div>
+<div class="paragraph">
+<p>A test that asserts the line of a GSP error asserts the line of the page instead.</p>
 </div>
 </div>
 </div>
@@ -12007,6 +12047,46 @@ feature method, also when the validation was turned on under the full name.</p>
 <div class="paragraph">
 <p>No compatibility setting is needed to keep the earlier result: the two properties already turn the report and the check
 on and off, and a test task that sets one to <code>false</code> under its full name keeps it off.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_gsp_error_names_the_line_of_the_page_it_is_on">A GSP error names the line of the page it is on</h4>
+<div class="paragraph">
+<p>The line that an error in a GSP names was wrong for many pages. As of Grails 7.0.18 it is the line of the page:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>An expression, a tag or a scriptlet on the last line of a page that does not end with a line break was reported on line 1. It is reported on the last line.</p>
+</li>
+<li>
+<p>What follows a <code>&lt;%-- --%&gt;</code> or <code>%{-- --}%</code> comment could be reported on an earlier line than it is on, also after a comment of one line, and by more the longer the comments before it are. It is reported where it is.</p>
+</li>
+<li>
+<p>After an expression, a scriptlet or a tag attribute that spans several lines, an error the compiler finds and the line a stack trace is mapped to were later than the line they are on, by the line breaks inside it. They are on their line. An error inside a scriptlet or an expression of several lines, and the line a stack trace inside a scriptlet is mapped to, are the line of the page the code is on, not the line the scriptlet or the expression starts on. This holds for a <code>%{ }%</code> scriptlet too, whose line breaks still end no statement, except after a <code>/</code> or the word <code>assert</code> in its code, also in a string or a quoted name such as <code>m.'assert'</code> (a name that only contains assert, such as <code>assertValid</code>, does not count): up to the end of the scriptlet, or to a line break of HTML in it such as <code>&lt;br&gt;</code>, they are the line that <code>/</code> or <code>assert</code> is on. An error on the line after one whose code ends with a backslash is reported on the line of the backslash.</p>
+</li>
+<li>
+<p>In a page whose generated class has more than 1,000 lines, an error could be reported on a line that is not its own, and an error near the end of such a page on line 1. They are right for a page of any length.</p>
+</li>
+<li>
+<p>What is only found where the page ends, such as a tag or a block that is never closed, was reported on line 1 for a page that ends with a line break. It is reported on the last line of the page.</p>
+</li>
+<li>
+<p>An expression that is never closed, <code>${</code> without its <code>}</code>, was reported on the line the text in front of it starts on. It is reported on the line the expression starts on.</p>
+</li>
+<li>
+<p>A bracket that closes nothing in an expression, as in <code>${a]}</code>, failed with an <code>EmptyStackException</code>. It is a compile error that names its line.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>This is the line in the message of a <code>GroovyPagesException</code> and of a <code>GrailsTagException</code> (<code>on line [12]</code>, <code>[/book/show.gsp:12]</code>) and what their <code>getLineNumber()</code> returns. What a page renders is not changed. A precompiled page carries these lines, as arguments in its class and in the table of lines beside it, so the compiled pages of an application differ from those of earlier versions for the same source; they are compiled again when the application is built.</p>
+</div>
+<div class="paragraph">
+<p>A line of a page ends with a line feed. A carriage return by itself ends no line of a page, so a page that has carriage returns and no line feeds is one line, and every error in it is on line 1.</p>
+</div>
+<div class="paragraph">
+<p>A test that asserts the line of a GSP error asserts the line of the page instead.</p>
 </div>
 </div>
 </div>
