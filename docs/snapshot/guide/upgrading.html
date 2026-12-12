@@ -8055,6 +8055,47 @@ that were added to the descriptor by hand.</p>
 <p>A test that asserts the line of a GSP error asserts the line of the page instead.</p>
 </div>
 </div>
+<div class="sect3">
+<h4 id="_work_that_outlives_its_request_runs_outside_a_request_once_the_request_has_completed">Work That Outlives Its Request Runs Outside a Request Once the Request Has Completed</h4>
+<div class="paragraph">
+<p>Since Grails 8.0.0, work started during a request, such as a <code>task { }</code>, a subscriber of the default event bus or an <code>@Async</code> method, has a web request of its own for that request, which Grails 7 gave only to the tasks of <code>WebPromises</code>. Work that outlived the request kept it after the container had recycled the request, so code in it that finds the request through <code>GrailsWebRequest.lookup()</code> failed, with Tomcat with <code>IllegalStateException: The request object has been recycled and is no longer associated with this facade</code>. Binding a <code>Map</code> to a domain class, as <code>new Book(title: 'Grails')</code> does, recorded that exception as a binding error.</p>
+</div>
+<div class="paragraph">
+<p>As of Grails 8.0.2, when the async plugin is active, <code>GrailsWebRequest.lookup()</code> returns <code>null</code> in such work once the container is done with the request, as in Grails 7, so data binding and other code that finds the request through it behave as they do outside a request. Work that only starts after that runs without a web request.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Work that runs while the request is live, or while its asynchronous processing is in progress, still has the request.</p>
+</li>
+<li>
+<p>With a promise factory that the application adds, such as RxJava&#8217;s, a task or a callback of a <code>WebPromises</code> promise takes the web request only when it runs, so one that runs once the request has been recycled still fails before its code runs, as in 8.0.0 and 8.0.1.</p>
+</li>
+<li>
+<p>The request and the response themselves, and what the work took from them, can still not be used once the request has completed. Neither can the web request that <code>RequestContextHolder</code> holds, which stays bound until the work ends.</p>
+</li>
+<li>
+<p>A workaround that drops the request at the start of such work, such as <code>RequestContextHolder.resetRequestAttributes()</code> in a task or a subscriber, is no longer needed for code that finds the request through <code>lookup()</code>, such as data binding. Keep it for work that keeps its web request as in 8.0.0 and 8.0.1, as Grails cannot tell that the request it was started during has completed:</p>
+<div class="ulist">
+<ul>
+<li>
+<p>work of standalone <code>WebPromises</code> when the async plugin is not active;</p>
+</li>
+<li>
+<p>work started during a request whose asynchronous processing ends with <code>complete()</code> rather than with a dispatch: on Jetty, processing started by a controller&#8217;s <code>startAsync()</code> or by the servlet API&#8217;s <code>request.startAsync()</code>, and on Tomcat, processing started by <code>request.startAsync()</code> that completes before the dispatch that started it returns;</p>
+</li>
+<li>
+<p>on Jetty, work started during a request that sends an error, or that an exception ends, that no error page answers.</p>
+</li>
+</ul>
+</div>
+</li>
+<li>
+<p>No setting keeps the earlier result: the web request that <code>lookup()</code> returned could no longer reach its request.</p>
+</li>
+</ul>
+</div>
+</div>
 </div>
 
 
