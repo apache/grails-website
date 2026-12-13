@@ -2,7 +2,7 @@
                       "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
 <head>
-    <title>15 Testing 8.0.0</title>
+    <title>15 Testing 8.0.1</title>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <link rel="stylesheet" href="../css/main.css" type="text/css" media="screen, print" title="Style" charset="utf-8"/>
     <link rel="stylesheet" href="../css/pdf.css" type="text/css" media="print" title="PDF" charset="utf-8"/>
@@ -181,7 +181,7 @@ Companies deploy assistants like this [](https://kapa.ai) on docs via [website w
                 <div class="project">
                     <h1>15 Testing</h1>
 
-                    <p><strong>Version:</strong> 8.0.0</p>
+                    <p><strong>Version:</strong> 8.0.1</p>
                 </div>
 
                 
@@ -2357,7 +2357,7 @@ Data will persist to the database and will need to be cleaned up manually if <co
 <div class="sect3">
 <h4 id="_using_springs_rollback_annotation">Using Spring&#8217;s Rollback annotation</h4>
 <div class="paragraph">
-<p>Another transactional approach could be to use Spring&#8217;s <a href="https://docs.spring.io/spring-framework/docs/7.0.9/javadoc-api/org/springframework/test/annotation/Rollback.html">@Rollback</a> instead.</p>
+<p>Another transactional approach could be to use Spring&#8217;s <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/test/annotation/Rollback.html">@Rollback</a> instead.</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -2397,7 +2397,7 @@ This has the downside that you cannot implement it differently for different cas
 <div class="sect3">
 <h4 id="_dirtiescontext">DirtiesContext</h4>
 <div class="paragraph">
-<p>If you do have a series of tests that will share state you can remove the <code>Rollback</code> and the last test in the suite should feature the <a href="https://docs.spring.io/spring-framework/docs/7.0.9/javadoc-api/org/springframework/test/annotation/DirtiesContext.html">DirtiesContext</a> annotation which will shutdown the environment and restart it fresh (note that this will have an impact on test run times).</p>
+<p>If you do have a series of tests that will share state you can remove the <code>Rollback</code> and the last test in the suite should feature the <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/test/annotation/DirtiesContext.html">DirtiesContext</a> annotation which will shutdown the environment and restart it fresh (note that this will have an impact on test run times).</p>
 </div>
 </div>
 <div class="sect3">
@@ -2660,6 +2660,9 @@ If individual methods within a <code>cleanupAfterSpec = true</code> spec also ha
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="bash">./gradlew integrationTest -Dgrails.testing.cleanup.debug=true -Dgrails.testing.cleanup.validate=true</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>The Grails Gradle plugin passes a <code>grails.</code> system property given to Gradle on to the tests without that prefix, as <code>testing.cleanup.debug</code> and <code>testing.cleanup.validate</code> here. Since Grails 7.0.18 the cleanup reads these names too, when the test task does not set the property under its full name: <code>systemProperty('grails.testing.cleanup.validate', 'false')</code> on a test task turns the validation off for its tests, whatever is given to Gradle. In earlier versions, set the properties on the test task instead, for example <code>tasks.named('integrationTest') { systemProperty('grails.testing.cleanup.debug', 'true') }</code>.</p>
 </div>
 </div>
 </div>
@@ -3021,7 +3024,7 @@ httpPost(<span class="string"><span class="delimiter">'</span><span class="conte
 <div class="sect3">
 <h4 id="_autowiring">Autowiring</h4>
 <div class="paragraph">
-<p>To obtain a reference to a bean you can use the <a href="https://docs.spring.io/spring-framework/docs/7.0.9/javadoc-api/org/springframework/beans/factory/annotation/Autowired.html">Autowired</a> annotation. For example:</p>
+<p>To obtain a reference to a bean you can use the <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/beans/factory/annotation/Autowired.html">Autowired</a> annotation. For example:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -3100,7 +3103,7 @@ import org.springframework.beans.factory.annotation.*
 <p>When the test is run the application container will be loaded up in the background and you can send requests to the running application using the Geb API.</p>
 </div>
 <div class="paragraph">
-<p>Web applications generated with Grails Forge include the <code>geb-with-testcontainers</code> feature by default. Its functional spec extends <code>ContainerGebSpec</code>, which runs the browser in a container and therefore needs Docker or a compatible container runtime. See the <a href="https://github.com/apache/grails-core/tree/7.0.x/grails-geb#readme">Grails Geb plugin README</a> for details.</p>
+<p>Web applications generated with Grails Forge include the <code>geb-with-testcontainers</code> feature by default. Its functional spec extends <code>ContainerGebSpec</code>, which runs the browser in a container and therefore needs Docker or a compatible container runtime. See <a href="#browserContainerImage">Browser Container Image</a> for the image it starts and how to change it.</p>
 </div>
 <div class="paragraph">
 <p>To run functional tests against browsers installed on your machine instead, select the <code>geb-with-local-browsers</code> feature. Before Grails 7.0.18 this feature was named <code>geb-with-webdriver-binaries</code>. It replaces <code>geb-with-testcontainers</code>, and the two features cannot be selected together. The generated project then contains:</p>
@@ -3170,6 +3173,49 @@ import org.springframework.beans.factory.annotation.*
     <span class="comment">// ...</span>
 
 }</code></pre>
+</div>
+</div>
+<div class="sect3">
+<h4 id="browserContainerImage">Browser Container Image</h4>
+<div class="paragraph">
+<p>By default, <code>ContainerGebSpec</code> starts the <code>selenium/standalone-chrome</code> image at the Selenium version found on the test classpath, which the Grails BOM manages.
+Selenium publishes that image for both amd64 and arm64 from 4.47.0, so the default functional test runs natively on Apple silicon and other arm64 hosts.
+Overriding <code>selenium.version</code> to a release older than 4.47.0 brings back the amd64-only Chrome image.</p>
+</div>
+<div class="paragraph">
+<p>To start a different browser, provide a <code>GebConfig.groovy</code> on the integration test classpath whose <code>driver</code> closure returns a <code>RemoteWebDriver</code>, set its <code>containerBrowser</code> property to the browser name, and add the matching Selenium driver dependency:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">import</span> <span class="include">org.openqa.selenium.firefox.FirefoxOptions</span>
+<span class="keyword">import</span> <span class="include">org.openqa.selenium.remote.RemoteWebDriver</span>
+
+driver = {
+    <span class="keyword">new</span> RemoteWebDriver(<span class="keyword">new</span> FirefoxOptions())
+}
+containerBrowser = <span class="string"><span class="delimiter">'</span><span class="content">firefox</span><span class="delimiter">'</span></span></code></pre>
+</div>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy">dependencies {
+    integrationTestImplementation <span class="string"><span class="delimiter">'</span><span class="content">org.seleniumhq.selenium:selenium-firefox-driver</span><span class="delimiter">'</span></span>
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The <code>selenium/standalone-firefox</code> image has been published for arm64 since before 4.47.0, while <code>selenium/standalone-edge</code> is amd64-only as of 4.49.0.</p>
+</div>
+<div class="paragraph">
+<p>To pull the image from somewhere else, for example a private registry mirror, set the <code>grails.geb.container.image.template</code> system property on the test task.
+The template may use the <code>${browser}</code> and <code>${version}</code> placeholders, which are replaced with the browser name and the Selenium version:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy">tasks.named(<span class="string"><span class="delimiter">'</span><span class="content">integrationTest</span><span class="delimiter">'</span></span>) {
+    systemProperty <span class="string"><span class="delimiter">'</span><span class="content">grails.geb.container.image.template</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">registry.example.com/selenium/standalone-${browser}:${version}</span><span class="delimiter">'</span></span>
+}</code></pre>
+</div>
 </div>
 </div>
 <div class="sect3">
@@ -3634,6 +3680,32 @@ Docker must be available for Testcontainers to start a MongoDB container.
 <div class="paragraph">
 <p>If a shared <code>MongoDatastore</code> field is declared and <code>shouldInitializeDatastore()</code> returns <code>true</code> (the default), the datastore is bootstrapped against domain classes in the packages returned by <code>getMongoPackages()</code> (defaults to the package of the specification).</p>
 </div>
+<div class="sect2">
+<h3 id="_sharing_a_container_with_test_helpers">Sharing a Container with Test Helpers</h3>
+<div class="paragraph">
+<p>Since Grails 7.0.18, a unit-test helper that is not a specification can call the public
+<code>org.apache.grails.testing.mongo.StartMongoGrailsUnitExtension.getSharedContainer()</code> accessor. This lets the helper
+reuse the container that <code>AutoStartedMongoSpec</code> instances on the same thread share instead of starting another one.
+The first request on a thread starts its container; later requests on that thread return the same container.</p>
+</div>
+<div class="paragraph">
+<p>Call the accessor after Spock has started its global extensions, for example from <code>setupSpec()</code> or a helper called
+by it:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">import</span> <span class="include">org.apache.grails.testing.mongo.StartMongoGrailsUnitExtension</span>
+
+<span class="keyword">def</span> container = StartMongoGrailsUnitExtension.getSharedContainer()</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The accessor throws <code>IllegalStateException</code> before the unit-test extension has started or after it has stopped.
+Spock manages the extension&#8217;s lifecycle, and the extension stops the shared containers when the test run ends.
+Callers must not stop the returned container or invoke the extension&#8217;s lifecycle methods themselves: another
+specification or helper can still need the container.</p>
+</div>
+</div>
 </div>
 </div>
 <div class="sect1">
@@ -3641,6 +3713,12 @@ Docker must be available for Testcontainers to start a MongoDB container.
 <div class="sectionbody">
 <div class="paragraph">
 <p>For integration tests, Spock global extensions start a single MongoDB container for the test run when MongoDB is not already listening on port <code>27017</code>. Connection details are exposed via system properties such as <code>grails.mongodb.url</code>, <code>grails.mongodb.host</code>, and <code>grails.mongodb.port</code>.</p>
+</div>
+<div class="paragraph">
+<p>The extension stops a container it started when the test run ends. It does not stop an existing MongoDB server.</p>
+</div>
+<div class="paragraph">
+<p>Since Grails 7.0.18, if MongoDB is not listening on port <code>27017</code> and the container cannot be started, for example because Docker is not available, every specification annotated with <code>@Integration</code> fails with the reason, and the other specifications still run.</p>
 </div>
 </div>
 </div>
@@ -3656,6 +3734,24 @@ Docker must be available for Testcontainers to start a MongoDB container.
     systemProperty <span class="string"><span class="delimiter">&quot;</span><span class="content">mongodbContainerVersion</span><span class="delimiter">&quot;</span></span>, <span class="string"><span class="delimiter">&quot;</span><span class="content">7.0.25</span><span class="delimiter">&quot;</span></span>
 }</code></pre>
 </div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_transactions_with_an_embedded_replica_set">Transactions With an Embedded Replica Set</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A standalone MongoDB refuses multi-document transactions, so a specification that exercises them extends <code>org.apache.grails.testing.mongo.EmbeddedReplicaSetSpec</code> instead. It starts an embedded replica set of one member through the <code>grails-data-mongodb-embedded</code> module and the flapdoodle library behind it, which the test class path has to provide, and exposes the URL of the running server as <code>mongoUrl</code>. No Docker is needed.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy">testImplementation "org.apache.grails.testing:grails-testing-support-mongodb"
+testImplementation "org.apache.grails:grails-data-mongodb-embedded"
+testImplementation "de.flapdoodle.embed:de.flapdoodle.embed.mongo:4.33.0"</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The embedded server runs the release line that <code>mongodbContainerVersion</code> names, <code>V8_0</code> for <code>8.0</code> for example, so a container-backed specification and a replica-set one run against the same MongoDB release. When flapdoodle does not run that line yet, the newest line it does run is used instead, and a line on standard error, starting <code>Embedded MongoDB:</code>, names both. It is written there rather than logged, so it appears in the test output whatever SLF4J binding the tests use. <code>org.apache.grails.testing.mongo.EmbeddedMongoVersions.lineFor(String)</code> answers which line a version maps to.</p>
 </div>
 </div>
 </div>

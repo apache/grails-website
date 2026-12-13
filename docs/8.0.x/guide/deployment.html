@@ -2,7 +2,7 @@
                       "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
 <head>
-    <title>26 Deployment 8.0.0</title>
+    <title>26 Deployment 8.0.1</title>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <link rel="stylesheet" href="../css/main.css" type="text/css" media="screen, print" title="Style" charset="utf-8"/>
     <link rel="stylesheet" href="../css/pdf.css" type="text/css" media="print" title="PDF" charset="utf-8"/>
@@ -181,7 +181,7 @@ Companies deploy assistants like this [](https://kapa.ai) on docs via [website w
                 <div class="project">
                     <h1>26 Deployment</h1>
 
-                    <p><strong>Version:</strong> 8.0.0</p>
+                    <p><strong>Version:</strong> 8.0.1</p>
                 </div>
 
                 
@@ -311,7 +311,8 @@ JVM options, including <code>-D</code> properties and memory settings, go before
 </div>
 <div class="paragraph">
 <p>This example requires <code>/etc/myapp/</code> to exist. Place external <code>application.yml</code> or <code>application.properties</code> there.
-Size the heap for your workload and leave memory for metaspace, thread stacks, direct buffers, native libraries, and the operating system.</p>
+Size the heap for your workload and leave memory for metaspace, thread stacks, direct buffers, native libraries, and the operating system.
+Metaspace is unbounded by default; see <a href="deployment.html#java25-memory">Metaspace and Off-Heap Memory</a> for recommended settings.</p>
 </div>
 <div class="paragraph">
 <p>If the application applies the Gradle <code>war</code> plugin, it can instead produce an executable WAR:</p>
@@ -461,7 +462,7 @@ Test the packaged WAR against the actual container and Java versions used in pro
 </ul>
 </div>
 <div class="paragraph">
-<p>See the <a href="https://docs.spring.io/spring-boot/4.1.1/how-to/deployment/traditional-deployment.html">Spring Boot traditional deployment guide</a> for further WAR packaging and application server guidance.</p>
+<p>See the <a href="https://docs.spring.io/spring-boot/4.1.3/how-to/deployment/traditional-deployment.html">Spring Boot traditional deployment guide</a> for further WAR packaging and application server guidance.</p>
 </div>
 </div>
 </div>
@@ -736,7 +737,7 @@ When image tags change on every release, use stable, application-specific <code>
 <p>Verify writable paths required by the selected buildpacks and any agents or bindings you enable. Here the buildpack retains control of heap sizing; the memory and temporary-storage limits still need workload-specific tuning.</p>
 </div>
 <div class="paragraph">
-<p>See <a href="https://docs.spring.io/spring-boot/4.1.1/gradle-plugin/packaging-oci-image.html">Spring Boot&#8217;s Gradle OCI image reference</a> for daemon connections, cache configuration, registry authentication, and publishing, and <a href="https://paketo.io/docs/howto/java/">Paketo&#8217;s Java reference</a> for runtime tuning.</p>
+<p>See <a href="https://docs.spring.io/spring-boot/4.1.3/gradle-plugin/packaging-oci-image.html">Spring Boot&#8217;s Gradle OCI image reference</a> for daemon connections, cache configuration, registry authentication, and publishing, and <a href="https://paketo.io/docs/howto/java/">Paketo&#8217;s Java reference</a> for runtime tuning.</p>
 </div>
 </div>
 </div>
@@ -763,7 +764,7 @@ When image tags change on every release, use stable, application-specific <code>
 </ul>
 </div>
 <div class="paragraph">
-<p>The <a href="https://docs.spring.io/spring-boot/4.1.1/reference/packaging/container-images/dockerfiles.html">Spring Boot Dockerfile guide</a> explains JAR extraction, and the <a href="https://docs.spring.io/spring-boot/4.1.1/reference/packaging/container-images/efficient-images.html">efficient container images guide</a> describes layer ordering.
+<p>The <a href="https://docs.spring.io/spring-boot/4.1.3/reference/packaging/container-images/dockerfiles.html">Spring Boot Dockerfile guide</a> explains JAR extraction, and the <a href="https://docs.spring.io/spring-boot/4.1.3/reference/packaging/container-images/efficient-images.html">efficient container images guide</a> describes layer ordering.
 For further startup optimizations, see <a href="#deploymentAot">ahead-of-time processing</a> and <a href="#deploymentAotCache">ahead-of-time caching</a>. A trained JVM cache must match the deployment&#8217;s JDK, application, architecture, and runtime layout.
 See also Docker&#8217;s <a href="https://docs.docker.com/build/building/best-practices/">image-building best practices</a>.</p>
 </div>
@@ -856,6 +857,64 @@ Keep uploads and durable data in external storage or persistent volumes; an imag
 Configure writable paths explicitly when using a read-only root filesystem.
 Heap dumps and other diagnostics need a writable destination with sufficient space and controlled access.
 Keep JVM debugging and management interfaces private; they should not be exposed through the application&#8217;s public ingress.</p>
+</div>
+<div class="sect2">
+<h3 id="java25-memory">Metaspace and Off-Heap Memory</h3>
+<div class="paragraph">
+<p>Metaspace has no upper limit by default (<code>MaxMetaspaceSize</code> is unlimited on every JDK since 8).
+Grails applications load many classes (plugins, Hibernate mappings, GSP-compiled views), so metaspace can make up a large part of the process&#8217;s native memory.
+In a container environment this matters most: the JVM heap limit (<code>-Xmx</code> or <code>-XX:MaxRAMPercentage</code>) does not cover metaspace, so a container sized only for the heap can be killed by the container runtime&#8217;s OOM killer when metaspace grows beyond the remaining native memory budget.</p>
+</div>
+<div class="paragraph">
+<p><strong>Recommended settings:</strong></p>
+</div>
+<div class="paragraph">
+<p>Set an explicit metaspace ceiling so the JVM raises <code>OutOfMemoryError: Metaspace</code> before the container runtime kills the process:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="bash">java -Xmx512m -XX:MaxMetaspaceSize=256m -Dgrails.env=prod -jar application.jar</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Or, using percentage-based heap sizing in a container:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="bash">java -XX:MaxRAMPercentage=60.0 -XX:MaxMetaspaceSize=256m -Dgrails.env=prod -jar application.jar</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Tune <code>-XX:MaxMetaspaceSize</code> from a measured baseline: run the application under representative load, observe the metaspace usage with <code>jcmd &lt;pid&gt; VM.metaspace</code> or a monitoring agent, and add a safety margin.</p>
+</div>
+<div class="paragraph">
+<p>For a systemd service unit, add the flags to <code>ExecStart</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="ini">ExecStart=/usr/bin/java \
+    -Xmx512m \
+    -XX:MaxMetaspaceSize=256m \
+    -Dgrails.env=prod \
+    -jar /opt/myapp/application.jar \
+    --spring.config.additional-location=file:/etc/myapp/</code></pre>
+</div>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+The <code>-XX:+/-UseCompressedClassPointers</code> flag is deprecated in Java 25. Removal is scheduled (<a href="https://github.com/openjdk/jdk/commit/da296cbea1">JDK-8363996</a>) which makes <code>UseCompressedClassPointers</code> obsolete in JDK 27. This means the flag is accepted with a warning and ignored. Anyone who relies on <code>-XX:-UseCompressedClassPointers</code> will be using compressed class space on 27 whether or not they remove the flag.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>If your startup scripts pass <code>-XX:+UseCompressedClassPointers</code> (the default), remove it.</p>
+</div>
 </div>
 </div>
 </div>
@@ -978,7 +1037,7 @@ Kubernetes defers liveness and readiness probes until the startup probe succeeds
 <p>Do not make liveness depend on the database, a remote API, or another shared service: an outage can otherwise cause every application instance to restart.
 Spring Boot&#8217;s readiness group does not include external dependencies by default. Include only checks that should prevent that instance from receiving requests, and consider what happens if every replica becomes unready during a shared dependency outage.
 Validate that probes return the intended status rather than a security redirect or a generic application page.
-See the <a href="https://docs.spring.io/spring-boot/4.1.1/reference/actuator/endpoints.html#actuator.endpoints.kubernetes-probes">Spring Boot Kubernetes probes reference</a>.</p>
+See the <a href="https://docs.spring.io/spring-boot/4.1.3/reference/actuator/endpoints.html#actuator.endpoints.kubernetes-probes">Spring Boot Kubernetes probes reference</a>.</p>
 </div>
 </div>
 </div>
@@ -989,7 +1048,7 @@ See the <a href="https://docs.spring.io/spring-boot/4.1.1/reference/actuator/end
 <p>Many deployments terminate TLS at a reverse proxy or ingress. Keep certificate renewal there and restrict direct access to the application port.
 Configure forwarded-header handling only for a trusted proxy path, and have the boundary proxy remove untrusted client-supplied <code>Forwarded</code> and <code>X-Forwarded-*</code> headers.
 Choose <code>server.forward-headers-strategy=NATIVE</code> for supported embedded-container handling or <code>FRAMEWORK</code> for Spring&#8217;s handling, according to your proxy&#8217;s headers and trust configuration.
-Test redirects, absolute URLs, secure cookies, and client-address handling through that proxy. See the <a href="https://docs.spring.io/spring-boot/4.1.1/how-to/webserver.html#howto.webserver.use-behind-a-proxy-server">Spring Boot proxy guidance</a>.</p>
+Test redirects, absolute URLs, secure cookies, and client-address handling through that proxy. See the <a href="https://docs.spring.io/spring-boot/4.1.3/how-to/webserver.html#howto.webserver.use-behind-a-proxy-server">Spring Boot proxy guidance</a>.</p>
 </div>
 <div class="paragraph">
 <p>To terminate TLS in the embedded server instead, merge settings such as these into <code>application.yml</code> and mount the keystore read-only:</p>
@@ -1009,7 +1068,7 @@ Test redirects, absolute URLs, secure cookies, and client-address handling throu
 <div class="paragraph">
 <p>Provide the password at runtime and adapt the alias to the keystore. These properties configure the embedded server, not an external servlet container.
 Properties alone do not create simultaneous HTTP and HTTPS connectors; an additional connector requires programmatic configuration.
-See the <a href="https://docs.spring.io/spring-boot/4.1.1/how-to/webserver.html#howto.webserver.configure-ssl">Spring Boot SSL guidance</a>, <a href="https://docs.spring.io/spring-boot/4.1.1/reference/features/ssl.html">SSL bundles</a>, and <a href="https://docs.spring.io/spring-boot/4.1.1/how-to/webserver.html#howto.webserver.enable-multiple-connectors.tomcat">multiple Tomcat connectors</a>.</p>
+See the <a href="https://docs.spring.io/spring-boot/4.1.3/how-to/webserver.html#howto.webserver.configure-ssl">Spring Boot SSL guidance</a>, <a href="https://docs.spring.io/spring-boot/4.1.3/reference/features/ssl.html">SSL bundles</a>, and <a href="https://docs.spring.io/spring-boot/4.1.3/how-to/webserver.html#howto.webserver.enable-multiple-connectors.tomcat">multiple Tomcat connectors</a>.</p>
 </div>
 </div>
 </div>
@@ -1091,12 +1150,6 @@ required a bean of type 'grails.web.mapping.UrlMappings' that could not be found
 <p><code>internalConfigurationAnnotationProcessor</code></p>
 </li>
 <li>
-<p><code>internalAutowiredAnnotationProcessor</code></p>
-</li>
-<li>
-<p><code>internalCommonAnnotationProcessor</code></p>
-</li>
-<li>
 <p>Spring Boot&#8217;s shared metadata reader factory</p>
 </li>
 <li>
@@ -1106,6 +1159,9 @@ required a bean of type 'grails.web.mapping.UrlMappings' that could not be found
 </div>
 <div class="paragraph">
 <p>Application beans, plugin beans and auto-configuration beans are all present as usual.</p>
+</div>
+<div class="paragraph">
+<p>The two processors that inject through annotations, <code>internalAutowiredAnnotationProcessor</code> and <code>internalCommonAnnotationProcessor</code>, are registered again as the application starts, for the annotated members the generated code could not see: those of a bean a plugin registers at runtime, and those of a bean declared as an interface and built by a supplier, as the link generator is. A bean the generated code created is still injected and initialized once: the processors inject it only through the members the type its definition declares does not have.</p>
 </div>
 </div>
 <div class="sect2">

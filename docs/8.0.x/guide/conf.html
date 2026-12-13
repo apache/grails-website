@@ -2,7 +2,7 @@
                       "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
 <head>
-    <title>4 Configuration 8.0.0</title>
+    <title>4 Configuration 8.0.1</title>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <link rel="stylesheet" href="../css/main.css" type="text/css" media="screen, print" title="Style" charset="utf-8"/>
     <link rel="stylesheet" href="../css/pdf.css" type="text/css" media="print" title="PDF" charset="utf-8"/>
@@ -181,7 +181,7 @@ Companies deploy assistants like this [](https://kapa.ai) on docs via [website w
                 <div class="project">
                     <h1>4 Configuration</h1>
 
-                    <p><strong>Version:</strong> 8.0.0</p>
+                    <p><strong>Version:</strong> 8.0.1</p>
                 </div>
 
                 
@@ -295,7 +295,7 @@ Companies deploy assistants like this [](https://kapa.ai) on docs via [website w
 <p>Build configuration is generally done via Gradle and the <code>build.gradle</code> file. Runtime configuration is by default specified in YAML in the <code>grails-app/conf/application.yml</code> file.</p>
 </div>
 <div class="paragraph">
-<p>If you prefer to use Grails 2.0-style Groovy configuration then it is possible to specify configuration using Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.3/html/documentation/#_configslurper">ConfigSlurper</a> syntax. Two Groovy configuration files are available: <code>grails-app/conf/application.groovy</code> and <code>grails-app/conf/runtime.groovy</code>:</p>
+<p>If you prefer to use Grails 2.0-style Groovy configuration then it is possible to specify configuration using Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/#_configslurper">ConfigSlurper</a> syntax. Two Groovy configuration files are available: <code>grails-app/conf/application.groovy</code> and <code>grails-app/conf/runtime.groovy</code>:</p>
 </div>
 <div class="olist arabic">
 <ol class="arabic">
@@ -322,6 +322,20 @@ Companies deploy assistants like this [](https://kapa.ai) on docs via [website w
 <pre>Error occurred running Grails CLI:
 startup failed:script14738267015581837265078.groovy: 13: unable to resolve class com.foo.Bar</pre>
 </div>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div class="admonitionblock important">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-important" title="Important"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p><code>runtime.groovy</code> is only read when <code>grails-app/conf/application.groovy</code> exists. New applications are generated with <code>application.yml</code> (or <code>application.properties</code>) and no <code>application.groovy</code>, so the shared constraints, global constraints, default mappings and other configuration in their <code>runtime.groovy</code> are ignored, without any error or warning. To have <code>runtime.groovy</code> read, add an <code>application.groovy</code> next to it. The file can be empty.</p>
 </div>
 </td>
 </tr>
@@ -362,6 +376,52 @@ startup failed:script14738267015581837265078.groovy: 13: unable to resolve class
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy">my.tmp.dir = <span class="string"><span class="delimiter">&quot;</span><span class="inline"><span class="inline-delimiter">${</span>userHome<span class="inline-delimiter">}</span></span><span class="content">/.grails/tmp</span><span class="delimiter">&quot;</span></span></code></pre>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_profile_specific_yaml_documents">Profile-specific YAML Documents</h3>
+<div class="paragraph">
+<p>Use <code>spring.config.activate.on-profile</code> to load a YAML document only when its profile condition matches. Grails evaluates these conditions against the comma-separated profiles in the JVM&#8217;s <code>spring.profiles.active</code> system property. For example, <code>-Dspring.profiles.active=dev,alpha</code> activates both <code>dev</code> and <code>alpha</code>; whitespace around each name is ignored.</p>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+Only the <code>spring.profiles.active</code> system property is considered when selecting YAML documents. Profiles activated any other way, such as with the <code>SPRING_PROFILES_ACTIVE</code> environment variable, the <code>--spring.profiles.active</code> command-line argument, or the name of the Grails environment, which Grails also activates as a profile at startup, do not affect document selection. For example, with <code>SPRING_PROFILES_ACTIVE=prod</code> and no <code>spring.profiles.active</code> system property, a document whose selector is <code>'!prod'</code> is still loaded.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>Conditions support a single profile name or Spring profile expressions using <code>|</code> (OR), <code>&amp;</code> (AND), <code>!</code> (NOT), and parentheses. When combining <code>&amp;</code> and <code>|</code> in one expression, use parentheses to make the grouping explicit. Quote expressions in YAML, especially those beginning with <code>!</code>.</p>
+</div>
+<div class="paragraph">
+<p>A selector can list alternatives separated by commas, such as <code>'dev,test'</code>, or as a YAML sequence, such as <code>on-profile: [dev, test]</code>. The document is loaded when any alternative matches, and each alternative can be a profile expression. Missing, empty, and whitespace-only selectors impose no profile restriction. Blank alternatives are ignored, so a list restricts the document unless all of its alternatives are blank. Leading and trailing whitespace around a selector or alternative is ignored.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">sample</span>:
+    <span class="key">message</span>: <span class="string"><span class="content">Default message</span></span>
+<span class="head"><span class="head">---</span></span>
+<span class="key">spring</span>:
+    <span class="key">config</span>:
+        <span class="key">activate</span>:
+            <span class="key">on-profile</span>: <span class="string"><span class="content">'(dev | test) &amp; !prod'</span></span>
+<span class="key">sample</span>:
+    <span class="key">message</span>: <span class="string"><span class="content">Development or test message</span></span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>With <code>-Dspring.profiles.active=dev,alpha</code>, the second document overrides <code>sample.message</code>. With <code>-Dspring.profiles.active=dev,prod</code>, it does not. A negated condition such as <code>'!prod'</code> also matches when the system property specifies no profiles.</p>
+</div>
+<div class="paragraph">
+<p>The legacy <code>spring.profiles</code> document selector supports the same expressions and retains case-insensitive profile-name matching for compatibility. The modern <code>spring.config.activate.on-profile</code> selector is case-sensitive. Both nested YAML keys and dotted keys are supported. If a document declares both selectors, both conditions must match. Settings such as <code>spring.profiles.active</code> and <code>spring.profiles.include</code> are not document selectors. Once a document is selected, its selectors are removed from the loaded configuration, so they are not evaluated again at startup and are not available as configuration values.</p>
+</div>
+<div class="paragraph">
+<p>Groovy configuration files (<code>application.groovy</code> and <code>runtime.groovy</code>) do not support document-level Spring profile selectors. Assignments such as <code>spring.profiles = 'prod'</code> or <code>spring.config.activate.'on-profile' = 'prod'</code> are retained as configuration data and do not conditionally exclude the file or its settings. For conditional Groovy configuration, use <code>environments</code> blocks selected by the Grails environment, as described in <a href="#environments">Per Environment Configuration</a>.</p>
 </div>
 </div>
 <div class="sect2">
@@ -407,7 +467,10 @@ startup failed:script14738267015581837265078.groovy: 13: unable to resolve class
 </div>
 </div>
 <div class="paragraph">
-<p>Notice that the <code>Config</code> instance is a merged configuration based on Spring&#8217;s <a href="https://docs.spring.io/spring-framework/docs/7.0.9/javadoc-api/org/springframework/context/annotation/PropertySource.html">PropertySource</a> concept and reads configuration from the environment, system properties and the local application configuration merging them into a single object.</p>
+<p>Notice that the <code>Config</code> instance is a merged configuration based on Spring&#8217;s <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/context/annotation/PropertySource.html">PropertySource</a> concept and reads configuration from the environment, system properties and the local application configuration merging them into a single object.</p>
+</div>
+<div class="paragraph">
+<p>The <code>Config.merge(Map)</code> method merges the supplied values into the runtime configuration. Spring profile conditions such as <code>spring.config.activate.on-profile</code> are evaluated when YAML documents are loaded, not when an already-loaded configuration is copied or merged. Restoring a configuration snapshot therefore preserves its values even if the JVM&#8217;s <code>spring.profiles.active</code> system property has changed since the snapshot was created. Merging configuration does not change the active profiles of the Spring application context.</p>
 </div>
 <div class="paragraph">
 <p><code>GrailsApplication</code> can be easily injected into services and other Grails artifacts:</p>
@@ -425,6 +488,48 @@ startup failed:script14738267015581837265078.groovy: 13: unable to resolve class
     }
 }</code></pre>
 </div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_placeholders_in_yaml_lists">Placeholders in YAML Lists</h3>
+<div class="paragraph">
+<p>YAML list elements can contain Spring property placeholders, including environment variables and default values.
+These placeholders are resolved when the list is bound to a Spring Boot <code>@ConfigurationProperties</code> bean. For example:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">grails</span>:
+    <span class="key">cors</span>:
+        <span class="key">enabled</span>: <span class="string"><span class="content">true</span></span>
+        <span class="key">allowedOrigins</span>:
+            - <span class="string"><span class="content">https://static.example.com</span></span>
+            - <span class="string"><span class="delimiter">&quot;</span><span class="content">${CORS_ALLOWED_ORIGIN:https://default.example.com}</span><span class="delimiter">&quot;</span></span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The second allowed origin is the value of <code>CORS_ALLOWED_ORIGIN</code>, or <code><a href="https://default.example.com" class="bare">https://default.example.com</a></code> when that variable
+is not set. Each element is resolved independently; the list does not need to be written as a comma-separated string.</p>
+</div>
+<div class="paragraph">
+<p>To read a whole list, use <code>grailsApplication.config.getProperty('grails.cors.allowedOrigins', List)</code> or bind it with
+<code>@ConfigurationProperties</code>. Spring&#8217;s <code>Environment</code> exposes non-empty YAML lists through indexed properties such as
+<code>grails.cors.allowedOrigins[0]</code>. A list nested in a list uses one index per level, such as <code>app.groups[0][1]</code>.</p>
+</div>
+<div class="paragraph">
+<p>The list itself is not a property of the <code>Environment</code>, so <code>environment.getProperty('grails.cors.allowedOrigins')</code>
+returns <code>null</code>, as in a plain Spring Boot application. A <code>@Value('${grails.cors.allowedOrigins}')</code> placeholder, or any
+other <code>${&#8230;&#8203;}</code> placeholder that names a list of plain values, still reads it: it resolves to the elements of the list
+joined by commas, with the placeholders in the elements resolved, and Spring converts that value to the <code>List</code> or array
+the placeholder is injected into. The list is read as <code>@ConfigurationProperties</code> binding reads it, from the property
+source of the highest priority that sets it, and its name is matched as that binding matches it, so
+<code>${grails.cors.allowed-origins}</code> reads the same list. A value set under the name of the list itself, in any property
+source, is used instead of the list. The conversion splits an element that contains a comma in two, so bind a list
+whose elements can contain commas.</p>
+</div>
+<div class="paragraph">
+<p>A placeholder that names a list of objects has nothing to resolve to. Grails leaves a placeholder it cannot resolve as
+written, so the injection point receives the placeholder text, or the placeholder&#8217;s default when it has one. Bind such
+a list, or read it through <code>grailsApplication.config</code>.</p>
 </div>
 </div>
 <div class="sect2">
@@ -506,7 +611,7 @@ curated metadata overlay supplies an authoritative value.</p>
 <div class="sect2">
 <h3 id="_spring_value_annotation">Spring Value Annotation</h3>
 <div class="paragraph">
-<p>You can use Spring&#8217;s <a href="https://docs.spring.io/spring-framework/docs/7.0.9/javadoc-api/org/springframework/beans/factory/annotation/Value.html">Value</a> annotation to inject configuration values:</p>
+<p>You can use Spring&#8217;s <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/beans/factory/annotation/Value.html">Value</a> annotation to inject configuration values:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -566,6 +671,23 @@ In Groovy code you must use single quotes around the string for the value of the
 </div>
 <div class="paragraph">
 <p>Similarly system arguments can be accessed.</p>
+</div>
+<div class="paragraph">
+<p>A placeholder in an element of a list, or in a map inside one, is resolved when the list is read through <code>grailsApplication.config</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">app</span>:
+    <span class="key">origins</span>:
+        - <span class="string"><span class="content">https://app.example.com</span></span>
+        - <span class="string"><span class="content">'${EXTRA_ORIGIN:https://admin.example.com}'</span></span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p><code>grailsApplication.config</code> gives the resolved element whether the list is read whole, with <code>config.getProperty('app.origins', List)</code>, or by index, with <code>config.getProperty('app.origins[1]')</code>.</p>
+</div>
+<div class="paragraph">
+<p>A placeholder escaped with a backslash is kept as text: <code>\${EXTRA_ORIGIN}</code> in <code>application.yml</code>, a system property or a command line argument is read as <code>${EXTRA_ORIGIN}</code>, as the <code>Environment</code> reads it.</p>
 </div>
 <div class="paragraph">
 <p>You will need to have this in <code>build.gradle</code> to modify the <code>bootRun</code> target if <code>grails run-app</code> or <code>./gradlew bootRun</code> is used to start the application</p>
@@ -752,7 +874,7 @@ tasks.withType(Test).configureEach {
 <div class="sect2">
 <h3 id="_further_configuration_customization">Further Configuration Customization</h3>
 <div class="paragraph">
-<p>As Grails is a SpringBoot configuration options are available as well, for documentation please consult: <a href="https://docs.spring.io/spring-boot/4.1.1/reference/features/external-config.html" class="bare">https://docs.spring.io/spring-boot/4.1.1/reference/features/external-config.html</a></p>
+<p>As Grails is a SpringBoot configuration options are available as well, for documentation please consult: <a href="https://docs.spring.io/spring-boot/4.1.3/reference/features/external-config.html" class="bare">https://docs.spring.io/spring-boot/4.1.3/reference/features/external-config.html</a></p>
 </div>
 </div>
 
@@ -1028,7 +1150,7 @@ qualified name of the artifact.</p>
 <p>Grails 3.3.x simplifies logger names. The next examples illustrate the changes:</p>
 </div>
 <div class="paragraph">
-<p><code>BookController.groovy</code> located at <code>grails-app/controllers/com/company</code> NOT annotated with <code><a href="https://docs.groovy-lang.org/5.1.3/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
+<p><code>BookController.groovy</code> located at <code>grails-app/controllers/com/company</code> NOT annotated with <code><a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -1047,7 +1169,7 @@ qualified name of the artifact.</p>
 </tbody>
 </table>
 <div class="paragraph">
-<p><code>BookController.groovy</code> located at <code>grails-app/controllers/com/company</code> annotated with <code><a href="https://docs.groovy-lang.org/5.1.3/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
+<p><code>BookController.groovy</code> located at <code>grails-app/controllers/com/company</code> annotated with <code><a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -1066,7 +1188,7 @@ qualified name of the artifact.</p>
 </tbody>
 </table>
 <div class="paragraph">
-<p><code>BookService.groovy</code> located at <code>grails-app/services/com/company</code> NOT annotated with <code><a href="https://docs.groovy-lang.org/5.1.3/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
+<p><code>BookService.groovy</code> located at <code>grails-app/services/com/company</code> NOT annotated with <code><a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -1085,7 +1207,7 @@ qualified name of the artifact.</p>
 </tbody>
 </table>
 <div class="paragraph">
-<p><code>BookService.groovy</code> located at <code>grails-app/services/com/company</code> annotated with <code><a href="https://docs.groovy-lang.org/5.1.3/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
+<p><code>BookService.groovy</code> located at <code>grails-app/services/com/company</code> annotated with <code><a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -1104,7 +1226,7 @@ qualified name of the artifact.</p>
 </tbody>
 </table>
 <div class="paragraph">
-<p><code>BookDetail.groovy</code> located at <code>src/main/groovy/com/company</code> annotated with <code><a href="https://docs.groovy-lang.org/5.1.3/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
+<p><code>BookDetail.groovy</code> located at <code>src/main/groovy/com/company</code> annotated with <code><a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -1528,6 +1650,20 @@ GORM for Hibernate runs on Hibernate 5.6 by default, with Hibernate 7.4 availabl
             - <span class="string"><span class="content">com.companyname.someotherpackage</span></span></code></pre>
 </div>
 </div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>grails.gorm.leftJoinAssociationSort</code> - If set to <code>true</code>, a sort by a property of an association, such as <code>Book.list(sort: 'author.name')</code>, joins the association with a left join, so the sort keeps the instances whose association is <code>null</code>. By default the association is joined with an inner join, which leaves those instances out. Available with GORM for Hibernate as of Grails 7.0.18.</p>
+</li>
+</ul>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">grails</span>:
+    <span class="key">gorm</span>:
+        <span class="key">leftJoinAssociationSort</span>: <span class="string"><span class="content">true</span></span></code></pre>
+</div>
+</div>
 
 
 <h2 id="proxyConfig">4.1.6 Configuring an HTTP proxy</h2>
@@ -1623,7 +1759,7 @@ $ java -jar build/libs/myapp-0.1.war</code></pre>
 <div class="sect2">
 <h3 id="application-builder">Building the Application</h3>
 <div class="paragraph">
-<p><code>GrailsApp.run(Application, args)</code> is the shortest way to start a Grails application. When the application needs configuring before it starts&#8201;&#8212;&#8201;additional profiles, default properties, or a parent/child context hierarchy&#8201;&#8212;&#8201;use <a href="../api/grails/boot/GrailsAppBuilder.html">GrailsAppBuilder</a>, the Grails counterpart of Spring Boot&#8217;s <a href="https://docs.spring.io/spring-boot/4.1.1/api/java/org/springframework/boot/builder/SpringApplicationBuilder.html">SpringApplicationBuilder</a>. Every method of the Spring Boot builder is available and returns the <code>GrailsAppBuilder</code>, and the application it runs is a <code>GrailsApp</code>, so the Grails startup defaults apply:</p>
+<p><code>GrailsApp.run(Application, args)</code> is the shortest way to start a Grails application. When the application needs configuring before it starts&#8201;&#8212;&#8201;additional profiles, default properties, or a parent/child context hierarchy&#8201;&#8212;&#8201;use <a href="../api/grails/boot/GrailsAppBuilder.html">GrailsAppBuilder</a>, the Grails counterpart of Spring Boot&#8217;s <a href="https://docs.spring.io/spring-boot/4.1.3/api/java/org/springframework/boot/builder/SpringApplicationBuilder.html">SpringApplicationBuilder</a>. Every method of the Spring Boot builder is available and returns the <code>GrailsAppBuilder</code>, and the application it runs is a <code>GrailsApp</code>, so the Grails startup defaults apply:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -1680,7 +1816,7 @@ $ java -jar build/libs/myapp-0.1.war</code></pre>
 <div class="sect2">
 <h3 id="_registering_additional_beans">Registering Additional Beans</h3>
 <div class="paragraph">
-<p>The <code>Application</code> class can also be used as a source for Spring bean definitions, simply define a method annotated with the <a href="https://docs.spring.io/spring-framework/docs/7.0.9/javadoc-api/org/springframework/context/annotation/Bean.html">Bean</a> and the returned object will become a Spring bean. The name of the method is used as the bean name:</p>
+<p>The <code>Application</code> class can also be used as a source for Spring bean definitions, simply define a method annotated with the <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/context/annotation/Bean.html">Bean</a> and the returned object will become a Spring bean. The name of the method is used as the bean name:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -1928,7 +2064,7 @@ These default to <code>true</code> in Grails to preserve compatibility, which di
 <div class="sect2">
 <h3 id="_per_environment_configuration">Per Environment Configuration</h3>
 <div class="paragraph">
-<p>Grails supports the concept of per environment configuration. The <code>application.yml</code> and <code>application.groovy</code> files in the <code>grails-app/conf</code> directory can use per-environment configuration using either YAML or the syntax provided by <a href="https://docs.groovy-lang.org/5.1.3/html/documentation/#_configslurper">ConfigSlurper</a>. As an example consider the following default <code>application.yml</code> definition provided by Grails:</p>
+<p>Grails supports the concept of per environment configuration. The <code>application.yml</code> and <code>application.groovy</code> files in the <code>grails-app/conf</code> directory can use per-environment configuration using either YAML or the syntax provided by <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/#_configslurper">ConfigSlurper</a>. As an example consider the following default <code>application.yml</code> definition provided by Grails:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -1946,8 +2082,8 @@ These default to <code>true</code> in Grails to preserve compatibility, which di
             <span class="key">dbCreate</span>: <span class="string"><span class="content">update</span></span>
             <span class="key">url</span>: <span class="string"><span class="content">jdbc:h2:prodDb;LOCK_TIMEOUT=10000;DB_CLOSE_ON_EXIT=FALSE</span></span>
             <span class="key">properties</span>:
-               <span class="key">jmxEnabled</span>: <span class="string"><span class="content">true</span></span>
-               <span class="key">initialSize</span>: <span class="string"><span class="content">5</span></span>
+               <span class="key">registerMbeans</span>: <span class="string"><span class="content">true</span></span>
+               <span class="key">minimumIdle</span>: <span class="string"><span class="content">5</span></span>
         <span class="error">...</span></code></pre>
 </div>
 </div>
@@ -1980,8 +2116,8 @@ environments {
             dbCreate = <span class="string"><span class="delimiter">&quot;</span><span class="content">update</span><span class="delimiter">&quot;</span></span>
             url = <span class="string"><span class="delimiter">&quot;</span><span class="content">jdbc:h2:prodDb</span><span class="delimiter">&quot;</span></span>
             properties {
-               jmxEnabled = <span class="predefined-constant">true</span>
-               initialSize = <span class="integer">5</span>
+               registerMbeans = <span class="predefined-constant">true</span>
+               minimumIdle = <span class="integer">5</span>
             }
         }
     }
@@ -2012,8 +2148,8 @@ environments {
             <span class="key">dbCreate</span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">update</span><span class="delimiter">&quot;</span></span>
             <span class="key">url</span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">jdbc:h2:prodDb</span><span class="delimiter">&quot;</span></span>
             <span class="key">properties</span>:
-               <span class="key">jmxEnabled</span>: <span class="string"><span class="content">true</span></span>
-               <span class="key">initialSize</span>: <span class="string"><span class="content">5</span></span></code></pre>
+               <span class="key">registerMbeans</span>: <span class="string"><span class="content">true</span></span>
+               <span class="key">minimumIdle</span>: <span class="string"><span class="content">5</span></span></code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -2050,6 +2186,36 @@ environments {
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="bash">./gradlew bootRun -Dgrails.env=UAT</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>Views are compiled ahead of time by the build: GSP pages by the <code>compileGroovyPages</code> and <code>compileWebappGroovyPages</code> tasks, JSON views by <code>compileGsonViews</code> and markup views by <code>compileGmlViews</code>. The page compiler reads <code>application.yml</code> and <code>application.groovy</code>, and the view compilers <code>application.yml</code>, for one environment, so the settings a compiled view carries, such as the GSP codecs under <code>grails.views.gsp.codecs</code>, are those of that environment. The build compiles its views for the environment it is run with, given as <code>-Dgrails.env</code> to Gradle or as the <code>GRAILS_ENV</code> environment variable, and for <code>development</code> where neither is given:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="bash">./gradlew bootJar -Dgrails.env=UAT</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>A <code>-Dgrails.env</code> a build gives the compiler itself, among the fork options of a compile task, is kept, and outranks both.</p>
+</div>
+<div class="paragraph">
+<p>The build compiles each view once, for one environment, and the JSON and markup views it compiles serve the tests as well as the archive. A setting such a view carries therefore cannot differ between the tests and the archive: it belongs at the top level of the configuration rather than under <code>environments.test</code>, or the tests are run with the environment stated as above. Each compile task empties its output directory before it compiles, so the directory is the task&#8217;s own: within the build directory, and not one the views are compiled against.</p>
+</div>
+<div class="paragraph">
+<p>A build can state the environment on the compile tasks instead, each of which has a <code>grailsEnvironment</code> property; the JSON and markup tasks, <code>compileGsonViews</code> and <code>compileGmlViews</code>, take it the same way where their plugins are applied:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy">tasks.named(<span class="string"><span class="delimiter">'</span><span class="content">compileGroovyPages</span><span class="delimiter">'</span></span>) {
+    grailsEnvironment = <span class="string"><span class="delimiter">'</span><span class="content">uat</span><span class="delimiter">'</span></span>
+}
+tasks.named(<span class="string"><span class="delimiter">'</span><span class="content">compileWebappGroovyPages</span><span class="delimiter">'</span></span>) {
+    grailsEnvironment = <span class="string"><span class="delimiter">'</span><span class="content">uat</span><span class="delimiter">'</span></span>
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The environment is part of what the compiled views are, so the build cache keeps views compiled for different environments apart.</p>
 </div>
 </div>
 <div class="sect2">
@@ -2184,10 +2350,10 @@ switch (Environment.current) {
 <p><code>persistenceInterceptor</code> - The default datasource is automatically wired up to the persistence interceptor, other datasources are not wired up automatically unless this is set to <code>true</code></p>
 </li>
 <li>
-<p><code>properties</code> - Extra properties to set on the DataSource bean. See the <a href="https://tomcat.apache.org/tomcat-7.0-doc/jdbc-pool.html#Common_Attributes">Tomcat Pool</a> documentation. There is also a Javadoc format <a href="https://tomcat.apache.org/tomcat-7.0-doc/api/org/apache/tomcat/jdbc/pool/PoolConfiguration.html">documentation of the properties</a>.</p>
+<p><code>properties</code> - Extra properties to set on the DataSource bean. The supported properties depend on the connection pool implementation. See the <a href="https://github.com/brettwooldridge/HikariCP#gear-configuration-knobs-baby">HikariCP configuration documentation</a> for HikariCP, or the <a href="https://tomcat.apache.org/tomcat-11.0-doc/jdbc-pool.html#Common_Attributes">Tomcat JDBC Pool documentation</a> for Tomcat JDBC Pool.</p>
 </li>
 <li>
-<p><code>jmxExport</code> - If <code>true</code>, registers JMX MBeans for the Tomcat JDBC pool DataSources that have <code>jmxEnabled = true</code> in their properties (defaults to false)</p>
+<p><code>jmxExport</code> - If <code>true</code>, registers JMX MBeans for Tomcat JDBC Pool DataSources with <code>jmxEnabled = true</code> in their properties (defaults to false). For HikariCP, use <code>properties.registerMbeans = true</code> instead.</p>
 </li>
 <li>
 <p><code>type</code> - The connection pool class if you want to force Grails to use it when there are more than one available.</p>
@@ -2195,7 +2361,13 @@ switch (Environment.current) {
 </ul>
 </div>
 <div class="paragraph">
-<p>A typical configuration for MySQL in <code>application.groovy</code> may be something like:</p>
+<p>The following examples explicitly select HikariCP. Pool properties are not portable between implementations: Grails does not translate Tomcat JDBC Pool settings such as <code>maxActive</code>, <code>minIdle</code>, <code>maxWait</code>, or <code>jdbcInterceptors</code> into HikariCP settings, and properties that the selected pool does not have are ignored without a warning. For HikariCP, use <code>maximumPoolSize</code>, <code>minimumIdle</code>, and <code>connectionTimeout</code> (in milliseconds); there is no direct equivalent for Tomcat&#8217;s <code>maxIdle</code> or <code>jdbcInterceptors</code>.</p>
+</div>
+<div class="paragraph">
+<p>To use Tomcat-specific properties instead, add <code>runtimeOnly 'org.apache.tomcat:tomcat-jdbc'</code> to your dependencies (the Grails BOM manages its version) and select <code>type = "org.apache.tomcat.jdbc.pool.DataSource"</code>.</p>
+</div>
+<div class="paragraph">
+<p>A typical configuration for MySQL with HikariCP in <code>application.groovy</code> may be something like:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -2209,23 +2381,10 @@ switch (Environment.current) {
     password = <span class="string"><span class="delimiter">&quot;</span><span class="content">password</span><span class="delimiter">&quot;</span></span>
     type = <span class="string"><span class="delimiter">&quot;</span><span class="content">com.zaxxer.hikari.HikariDataSource</span><span class="delimiter">&quot;</span></span>
     properties {
-       jmxEnabled = <span class="predefined-constant">true</span>
-       initialSize = <span class="integer">5</span>
-       maxActive = <span class="integer">50</span>
-       minIdle = <span class="integer">5</span>
-       maxIdle = <span class="integer">25</span>
-       maxWait = <span class="integer">10000</span>
-       maxAge = <span class="integer">10</span> * <span class="integer">60000</span>
-       timeBetweenEvictionRunsMillis = <span class="integer">5000</span>
-       minEvictableIdleTimeMillis = <span class="integer">60000</span>
-       validationQuery = <span class="string"><span class="delimiter">&quot;</span><span class="content">SELECT 1</span><span class="delimiter">&quot;</span></span>
-       validationQueryTimeout = <span class="integer">3</span>
-       validationInterval = <span class="integer">15000</span>
-       testOnBorrow = <span class="predefined-constant">true</span>
-       testWhileIdle = <span class="predefined-constant">true</span>
-       testOnReturn = <span class="predefined-constant">false</span>
-       jdbcInterceptors = <span class="string"><span class="delimiter">&quot;</span><span class="content">ConnectionState;StatementCache(max=200)</span><span class="delimiter">&quot;</span></span>
-       defaultTransactionIsolation = java.sql.Connection.TRANSACTION_READ_COMMITTED
+        maximumPoolSize = <span class="integer">50</span>
+        minimumIdle = <span class="integer">5</span>
+        connectionTimeout = <span class="integer">10000</span>
+        transactionIsolation = <span class="string"><span class="delimiter">&quot;</span><span class="content">TRANSACTION_READ_COMMITTED</span><span class="delimiter">&quot;</span></span>
     }
 }</code></pre>
 </div>
@@ -2264,7 +2423,7 @@ When configuring the DataSource do not include the type or the def keyword befor
 </div>
 </div>
 <div class="paragraph">
-<p>Example of advanced configuration using extra properties:</p>
+<p>Example of advanced HikariCP configuration using extra properties. Pool timeouts are in milliseconds. <code>leakDetectionThreshold</code> logs a possible connection leak; it does not reclaim abandoned connections. HikariCP uses JDBC4 <code>Connection.isValid()</code> for validation, so a <code>connectionTestQuery</code> is normally unnecessary with a JDBC4 driver.</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -2278,67 +2437,23 @@ When configuring the DataSource do not include the type or the def keyword befor
     password = <span class="string"><span class="delimiter">&quot;</span><span class="content">password</span><span class="delimiter">&quot;</span></span>
     type = <span class="string"><span class="delimiter">&quot;</span><span class="content">com.zaxxer.hikari.HikariDataSource</span><span class="delimiter">&quot;</span></span>
     properties {
-       <span class="comment">// Documentation for Tomcat JDBC Pool</span>
-       <span class="comment">// https://tomcat.apache.org/tomcat-7.0-doc/jdbc-pool.html#Common_Attributes</span>
-       <span class="comment">// https://tomcat.apache.org/tomcat-7.0-doc/api/org/apache/tomcat/jdbc/pool/PoolConfiguration.html</span>
-       jmxEnabled = <span class="predefined-constant">true</span>
-       initialSize = <span class="integer">5</span>
-       maxActive = <span class="integer">50</span>
-       minIdle = <span class="integer">5</span>
-       maxIdle = <span class="integer">25</span>
-       maxWait = <span class="integer">10000</span>
-       maxAge = <span class="integer">10</span> * <span class="integer">60000</span>
-       timeBetweenEvictionRunsMillis = <span class="integer">5000</span>
-       minEvictableIdleTimeMillis = <span class="integer">60000</span>
-       validationQuery = <span class="string"><span class="delimiter">&quot;</span><span class="content">SELECT 1</span><span class="delimiter">&quot;</span></span>
-       validationQueryTimeout = <span class="integer">3</span>
-       validationInterval = <span class="integer">15000</span>
-       testOnBorrow = <span class="predefined-constant">true</span>
-       testWhileIdle = <span class="predefined-constant">true</span>
-       testOnReturn = <span class="predefined-constant">false</span>
-       ignoreExceptionOnPreLoad = <span class="predefined-constant">true</span>
-       <span class="comment">// https://tomcat.apache.org/tomcat-7.0-doc/jdbc-pool.html#JDBC_interceptors</span>
-       jdbcInterceptors = <span class="string"><span class="delimiter">&quot;</span><span class="content">ConnectionState;StatementCache(max=200)</span><span class="delimiter">&quot;</span></span>
-       defaultTransactionIsolation = java.sql.Connection.TRANSACTION_READ_COMMITTED <span class="comment">// safe default</span>
-       <span class="comment">// controls for leaked connections</span>
-       abandonWhenPercentageFull = <span class="integer">100</span> <span class="comment">// settings are active only when pool is full</span>
-       removeAbandonedTimeout = <span class="integer">120</span>
-       removeAbandoned = <span class="predefined-constant">true</span>
-       <span class="comment">// use JMX console to change this setting at runtime</span>
-       logAbandoned = <span class="predefined-constant">false</span> <span class="comment">// causes stacktrace recording overhead, use only for debugging</span>
-       <span class="comment">// JDBC driver properties</span>
-       <span class="comment">// Mysql as example</span>
-       dbProperties {
-           <span class="comment">// Mysql specific driver properties</span>
-           <span class="comment">// https://dev.mysql.com/doc/connector-j/en/connector-j-reference-configuration-properties.html</span>
-           <span class="comment">// let Tomcat JDBC Pool handle reconnecting</span>
-           autoReconnect=<span class="predefined-constant">false</span>
-           <span class="comment">// truncation behaviour</span>
-           jdbcCompliantTruncation=<span class="predefined-constant">false</span>
-           <span class="comment">// mysql 0-date conversion</span>
-           zeroDateTimeBehavior=<span class="string"><span class="delimiter">'</span><span class="content">convertToNull</span><span class="delimiter">'</span></span>
-           <span class="comment">// Tomcat JDBC Pool's StatementCache is used instead, so disable mysql driver's cache</span>
-           cachePrepStmts=<span class="predefined-constant">false</span>
-           cacheCallableStmts=<span class="predefined-constant">false</span>
-           <span class="comment">// Tomcat JDBC Pool's StatementFinalizer keeps track</span>
-           dontTrackOpenResources=<span class="predefined-constant">true</span>
-           <span class="comment">// performance optimization: reduce number of SQLExceptions thrown in mysql driver code</span>
-           holdResultsOpenOverStatementClose=<span class="predefined-constant">true</span>
-           <span class="comment">// enable MySQL query cache - using server prep stmts will disable query caching</span>
-           useServerPrepStmts=<span class="predefined-constant">false</span>
-           <span class="comment">// metadata caching</span>
-           cacheServerConfiguration=<span class="predefined-constant">true</span>
-           cacheResultSetMetadata=<span class="predefined-constant">true</span>
-           metadataCacheSize=<span class="integer">100</span>
-           <span class="comment">// timeouts for TCP/IP</span>
-           connectTimeout=<span class="integer">15000</span>
-           socketTimeout=<span class="integer">120000</span>
-           <span class="comment">// timer tuning (disable)</span>
-           maintainTimeStats=<span class="predefined-constant">false</span>
-           enableQueryTimeouts=<span class="predefined-constant">false</span>
-           <span class="comment">// misc tuning</span>
-           noDatetimeStringSync=<span class="predefined-constant">true</span>
-       }
+        registerMbeans = <span class="predefined-constant">true</span>
+        maximumPoolSize = <span class="integer">50</span>
+        minimumIdle = <span class="integer">5</span>
+        connectionTimeout = <span class="integer">10000</span>
+        maxLifetime = <span class="integer">600000</span>
+        idleTimeout = <span class="integer">60000</span>
+        validationTimeout = <span class="integer">3000</span>
+        transactionIsolation = <span class="string"><span class="delimiter">&quot;</span><span class="content">TRANSACTION_READ_COMMITTED</span><span class="delimiter">&quot;</span></span>
+        leakDetectionThreshold = <span class="integer">120000</span>
+        <span class="comment">// MySQL JDBC driver properties, not pool settings</span>
+        dataSourceProperties {
+            cachePrepStmts = <span class="string"><span class="delimiter">&quot;</span><span class="content">true</span><span class="delimiter">&quot;</span></span>
+            prepStmtCacheSize = <span class="string"><span class="delimiter">&quot;</span><span class="content">250</span><span class="delimiter">&quot;</span></span>
+            prepStmtCacheSqlLimit = <span class="string"><span class="delimiter">&quot;</span><span class="content">2048</span><span class="delimiter">&quot;</span></span>
+            connectTimeout = <span class="string"><span class="delimiter">&quot;</span><span class="content">15000</span><span class="delimiter">&quot;</span></span>
+            socketTimeout = <span class="string"><span class="delimiter">&quot;</span><span class="content">120000</span><span class="delimiter">&quot;</span></span>
+        }
     }
 }</code></pre>
 </div>
@@ -2517,7 +2632,7 @@ environments {
 <p>The <a href="https://h2database.com/html/quickstart.html#h2_console">H2 database console</a> is a convenient feature of H2 that provides a web-based interface to any database that you have a JDBC driver for, and it&#8217;s very useful to view the database you&#8217;re developing against. It&#8217;s especially useful when running against an in-memory database.</p>
 </div>
 <div class="paragraph">
-<p>You can access the console by navigating to <a href="http://localhost:8080/h2-console" class="bare">http://localhost:8080/h2-console</a> in a browser. See the <a href="https://docs.spring.io/spring-boot/4.1.1/reference/data/sql.html#data.sql.h2-web-console">Spring Boot H2 Console Documentation</a> for more information on the options available.</p>
+<p>You can access the console by navigating to <a href="http://localhost:8080/h2-console" class="bare">http://localhost:8080/h2-console</a> in a browser. See the <a href="https://docs.spring.io/spring-boot/4.1.3/reference/data/sql.html#data.sql.h2-web-console">Spring Boot H2 Console Documentation</a> for more information on the options available.</p>
 </div>
 <div class="admonitionblock tip">
 <table>
@@ -2585,8 +2700,8 @@ The H2 console is only intended for use during development so care should be tak
             <span class="key">dbCreate</span>: <span class="string"><span class="content">update</span></span>
             <span class="key">url</span>: <span class="string"><span class="content">jdbc:h2:prodDb;LOCK_TIMEOUT=10000;DB_CLOSE_ON_EXIT=FALSE</span></span>
             <span class="key">properties</span>:
-               <span class="key">jmxEnabled</span>: <span class="string"><span class="content">true</span></span>
-               <span class="key">initialSize</span>: <span class="string"><span class="content">5</span></span></code></pre>
+               <span class="key">registerMbeans</span>: <span class="string"><span class="content">true</span></span>
+               <span class="key">minimumIdle</span>: <span class="string"><span class="content">5</span></span></code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -2624,8 +2739,8 @@ The H2 console is only intended for use during development so care should be tak
             <span class="key">dbCreate</span>: <span class="string"><span class="content">update</span></span>
             <span class="key">url</span>: <span class="string"><span class="content">jdbc:h2:prodDb;LOCK_TIMEOUT=10000;DB_CLOSE_ON_EXIT=FALSE</span></span>
             <span class="key">properties</span>:
-                <span class="key">jmxEnabled</span>: <span class="string"><span class="content">true</span></span>
-                <span class="key">initialSize</span>: <span class="string"><span class="content">5</span></span>
+                <span class="key">registerMbeans</span>: <span class="string"><span class="content">true</span></span>
+                <span class="key">minimumIdle</span>: <span class="string"><span class="content">5</span></span>
                 <span class="error">...</span>
         <span class="key">dataSources</span>:
             <span class="key">lookup</span>:
@@ -3214,7 +3329,7 @@ Domain static methods work under <code>@CompileStatic</code> and route to the co
 <p>The BE1PC implementation was added in Grails 2.3.6. . Before this change additional datasources didn&#8217;t take part in transactions initiated in Grails. The transactions in additional datasources were basically in auto commit mode. In some cases this might be the wanted behavior. One reason might be performance: on the start of each new transaction, the BE1PC transaction manager creates a new transaction to each datasource. It&#8217;s possible to leave an additional datasource out of the BE1PC transaction manager by setting <code>transactional = false</code> in the respective configuration block of the additional dataSource. Datasources with <code>readOnly = true</code> will also be left out of the chained transaction manager (since 2.3.7).</p>
 </div>
 <div class="paragraph">
-<p>By default, the BE1PC implementation will add all beans implementing the Spring <code><a href="https://docs.spring.io/spring-framework/docs/7.0.9/javadoc-api//org/springframework/transaction/PlatformTransactionManager.html">PlatformTransactionManager</a></code> interface to the chained BE1PC transaction manager. For example, a possible <code><a href="https://docs.spring.io/spring-framework/docs/7.0.9/javadoc-api//org/springframework/jms/connection/JmsTransactionManager.html">JMSTransactionManager</a></code> bean in the Grails application context would be added to the Grails BE1PC transaction manager&#8217;s chain of transaction managers.</p>
+<p>By default, the BE1PC implementation will add all beans implementing the Spring <code><a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api//org/springframework/transaction/PlatformTransactionManager.html">PlatformTransactionManager</a></code> interface to the chained BE1PC transaction manager. For example, a possible <code><a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api//org/springframework/jms/connection/JmsTransactionManager.html">JMSTransactionManager</a></code> bean in the Grails application context would be added to the Grails BE1PC transaction manager&#8217;s chain of transaction managers.</p>
 </div>
 <div class="paragraph">
 <p>You can exclude transaction manager beans from the BE1PC implementation with this configuration option:</p>
@@ -3238,7 +3353,7 @@ Domain static methods work under <code>@CompileStatic</code> and route to the co
 <p>When the Best Efforts 1PC pattern isn&#8217;t suitable for handling transactions across multiple transactional resources (not only datasources), there are several options available for adding XA/2PC support to Grails applications.</p>
 </div>
 <div class="paragraph">
-<p>The <a href="https://docs.spring.io/spring-framework/reference/7.0.9/data-access/transaction.html">Spring transactions documentation</a> contains information about integrating the JTA/XA transaction manager of different application servers. In this case, you can configure a bean with the name <code>transactionManager</code> manually in <code>resources.groovy</code> or <code>resources.xml</code> file.</p>
+<p>The <a href="https://docs.spring.io/spring-framework/reference/7.0.11/data-access/transaction.html">Spring transactions documentation</a> contains information about integrating the JTA/XA transaction manager of different application servers. In this case, you can configure a bean with the name <code>transactionManager</code> manually in <code>resources.groovy</code> or <code>resources.xml</code> file.</p>
 </div>
 </div>
 

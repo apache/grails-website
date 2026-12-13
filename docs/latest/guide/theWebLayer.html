@@ -2,7 +2,7 @@
                       "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
 <head>
-    <title>8 The Web Layer 8.0.0</title>
+    <title>8 The Web Layer 8.0.1</title>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <link rel="stylesheet" href="../css/main.css" type="text/css" media="screen, print" title="Style" charset="utf-8"/>
     <link rel="stylesheet" href="../css/pdf.css" type="text/css" media="print" title="PDF" charset="utf-8"/>
@@ -181,7 +181,7 @@ Companies deploy assistants like this [](https://kapa.ai) on docs via [website w
                 <div class="project">
                     <h1>8 The Web Layer</h1>
 
-                    <p><strong>Version:</strong> 8.0.0</p>
+                    <p><strong>Version:</strong> 8.0.1</p>
                 </div>
 
                 
@@ -782,7 +782,7 @@ The above does <em>not</em> reflect what you should use with the scaffolding vie
 </table>
 </div>
 <div class="paragraph">
-<p>A more advanced approach is to return an instance of the Spring <a href="https://docs.spring.io/spring-framework/docs/7.0.9/javadoc-api/org/springframework/web/servlet/ModelAndView.html">ModelAndView</a> class:</p>
+<p>A more advanced approach is to return an instance of the Spring <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/web/servlet/ModelAndView.html">ModelAndView</a> class:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -1407,6 +1407,18 @@ album.properties = updatedBindingMap
 <span class="keyword">assert</span> album.players.drums.name == <span class="string"><span class="delimiter">'</span><span class="content">Phil Collins</span><span class="delimiter">'</span></span></code></pre>
 </div>
 </div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+A key that is also a property of every Groovy object, such as <code>properties</code> or <code>metaClass</code>, binds like any other key, whether it arrives as an entry of a nested <code>Map</code> or as an index such as <code>players[properties]</code>. Read such an entry with <code>album.players.get('properties')</code>: on Groovy 5, <code>album.players.properties</code> and <code>album.players['properties']</code> return the meta-properties of the map object rather than the entry.
+</td>
+</tr>
+</table>
+</div>
 </div>
 <div class="sect3">
 <h4 id="_binding_request_data_to_the_model">Binding Request Data to the Model</h4>
@@ -1789,6 +1801,9 @@ grails.databinding.autoGrowCollectionLimit = <span class="integer">128</span>
 </div>
 </div>
 <div class="paragraph">
+<p>A text of more than 1,000 characters, such as a form field or a quoted value in a JSON request body, is not converted to a <code>BigDecimal</code>, a <code>BigInteger</code> or a <code>Number</code> property, or to an array of one of these types, either. The property gets a type mismatch error, as it does for a text that is not a number. This also holds when the text is one value of a repeated form field or one element of a JSON array, even where the property would have been given another of the values, and, for an array property, when it is one part of a text whose parts are separated by commas. Shorter texts are converted as before.</p>
+</div>
+<div class="paragraph">
 <p>Although we have not yet covered error codes (for more information see the section on <a href="validation.html">validation</a>), for type conversion errors you would want a message from the <code>grails-app/i18n/messages.properties</code> file to use for the error. You can use a generic error message handler such as:</p>
 </div>
 <div class="listingblock">
@@ -1803,6 +1818,9 @@ grails.databinding.autoGrowCollectionLimit = <span class="integer">128</span>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy">typeMismatch.Book.publisherURL=The publisher <span class="predefined-type">URL</span> you specified is not a valid <span class="predefined-type">URL</span></code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>A number whose <code>BigDecimal</code> scale is beyond 1,000 either way, such as <code>1e-1001</code> (scale 1,001) or <code>1e1001</code> (scale -1,001) in a JSON request body, is not bound to a property of any type either, and neither is a list, an array or a map that holds one at any depth, such as the list <code>[{"id": 1e-1001}]</code>. The property gets a type mismatch error, as for <code>a-bad-url</code> above. Nor is a domain class instance looked up by such a number: a domain class action argument whose request body has one as its <code>id</code> is <code>null</code>, as when the lookup fails.</p>
 </div>
 </div>
 <div class="sect3">
@@ -2393,6 +2411,9 @@ bindData(p, params, [<span class="key">exclude</span>: <span class="string"><spa
 </div>
 </div>
 <div class="paragraph">
+<p>The properties the class itself keeps out of binding, through a <code>bindable: false</code> constraint, its <code>transients</code> or a <code>transient</code> field, stay excluded: <code>exclude</code> narrows the list of bindable properties described below, it does not replace it.</p>
+</div>
+<div class="paragraph">
 <p>Or include only certain properties:</p>
 </div>
 <div class="listingblock">
@@ -2415,6 +2436,15 @@ If an empty List is provided as a value for the <code>include</code> parameter t
 </div>
 <div class="paragraph">
 <p>Grails 8 retains permissive request data binding by default for compatibility, so properties without a <code>bindable</code> constraint continue to bind.  Properties marked <a href="../ref/Constraints/bindable.html"><code>bindable: false</code></a> remain non-bindable in either mode.  Applications can opt into deny-by-default binding allowlists by setting <code>grails.databinding.denyByDefault=true</code>.  In secure mode, add <code>bindable: true</code>, an explicit <code>include</code> list, or <code>@BindAllowed</code> for each intended property; only in this mode does <code>bindable: true</code> act as a restrictive allowlist.</p>
+</div>
+<div class="paragraph">
+<p>When no <code>include</code> list is given, binding is restricted to a list of bindable properties that Grails generates for the class when it is compiled. In the permissive mode the list holds the class&#8217;s statically typed instance properties and those it inherits, less the properties its <code>constraints</code> mark <code>bindable: false</code>, the properties named in its <code>transients</code> list and its <code>transient</code> fields, plus any property its <code>constraints</code> mark <code>bindable: true</code>; under <code>grails.databinding.denyByDefault</code> it holds the properties marked <code>bindable: true</code>. Domain classes, command objects and any other class that implements <code>grails.validation.Validateable</code> or declares <code>constraints</code> or <code>transients</code> get these lists, as do the classes that extend them, wherever they are compiled, in the application, in a plugin, or in another module of a multi-project build, provided the data binding library, <code>grails-web-databinding</code>, is on that compilation&#8217;s classpath, as it is in a Grails application or plugin. A library module that compiles against GORM alone generates no lists. In the permissive mode, a class with none of these is bound without restriction.</p>
+</div>
+<div class="paragraph">
+<p>A class compiled against an already compiled parent, such as a parent in a plugin or in another module, takes the parent&#8217;s bindable properties from the compiled parent. If the parent was compiled by an earlier version of Grails, or without the data binding library on its compile classpath, the compiler warns that the lists of the subclass are derived from the parent&#8217;s bytecode, which does not carry the parent&#8217;s <code>bindable</code> constraints or its <code>transients</code>, and asks for the parent to be recompiled.</p>
+</div>
+<div class="paragraph">
+<p>A property that holds a validation result, of type <code>org.springframework.validation.Errors</code>, such as the <code>errors</code> property of a domain class or of a <code>Validateable</code> object, is never bound from request data.</p>
 </div>
 </div>
 
@@ -2684,7 +2714,7 @@ This technique for rendering JSON may be ok for very simple responses, but in ge
 <p>The previous section on XML and JSON responses covered simplistic examples of rendering XML and JSON responses. Whilst the XML builder used by Grails is the standard <a href="https://groovy-lang.org/processing-xml.html#_xmlparser_and_xmlslurper">XmlSlurper</a> found in Groovy.</p>
 </div>
 <div class="paragraph">
-<p>For JSON, since Grails 3.1, Grails uses Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.3/html/documentation/core-domain-specific-languages.html#_streamingjsonbuilder">StreamingJsonBuilder</a> by default and you can refer to the <a href="https://docs.groovy-lang.org/5.1.3/html/documentation/core-domain-specific-languages.html#_streamingjsonbuilder">Groovy documentation</a> and <a href="https://docs.groovy-lang.org/5.1.3/html/gapi/groovy/json/StreamingJsonBuilder.html">StreamingJsonBuilder</a> API documentation on how to use it.</p>
+<p>For JSON, since Grails 3.1, Grails uses Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/core-domain-specific-languages.html#_streamingjsonbuilder">StreamingJsonBuilder</a> by default and you can refer to the <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/core-domain-specific-languages.html#_streamingjsonbuilder">Groovy documentation</a> and <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/json/StreamingJsonBuilder.html">StreamingJsonBuilder</a> API documentation on how to use it.</p>
 </div>
 
 
@@ -2712,7 +2742,7 @@ This technique for rendering JSON may be ok for very simple responses, but in ge
 <div class="sect3">
 <h4 id="_programmatic_file_uploads">Programmatic File Uploads</h4>
 <div class="paragraph">
-<p>Grails supports file uploads on top of Spring&#8217;s multipart handling, exposing the uploaded parts as <a href="https://docs.spring.io/spring-framework/docs/7.0.9/javadoc-api/org/springframework/web/multipart/MultipartFile.html">MultipartFile</a> instances. The first step for file uploading is to create a multipart form like this:</p>
+<p>Grails supports file uploads on top of Spring&#8217;s multipart handling, exposing the uploaded parts as <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/web/multipart/MultipartFile.html">MultipartFile</a> instances. The first step for file uploading is to create a multipart form like this:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -2727,7 +2757,7 @@ This technique for rendering JSON may be ok for very simple responses, but in ge
 <p>The <code>uploadForm</code> tag conveniently adds the <code>enctype="multipart/form-data"</code> attribute to the standard <code>&lt;g:form&gt;</code> tag.</p>
 </div>
 <div class="paragraph">
-<p>There are then a number of ways to handle the file upload. One is to work with the Spring <a href="https://docs.spring.io/spring-framework/docs/7.0.9/javadoc-api/org/springframework/web/multipart/MultipartFile.html">MultipartFile</a> instance directly:</p>
+<p>There are then a number of ways to handle the file upload. One is to work with the Spring <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/web/multipart/MultipartFile.html">MultipartFile</a> instance directly:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -2745,7 +2775,7 @@ This technique for rendering JSON may be ok for very simple responses, but in ge
 </div>
 </div>
 <div class="paragraph">
-<p>This is convenient for doing transfers to other destinations and manipulating the file directly as you can obtain an <code>InputStream</code> and so on with the <a href="https://docs.spring.io/spring-framework/docs/7.0.9/javadoc-api/org/springframework/web/multipart/MultipartFile.html">MultipartFile</a> interface.</p>
+<p>This is convenient for doing transfers to other destinations and manipulating the file directly as you can obtain an <code>InputStream</code> and so on with the <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/web/multipart/MultipartFile.html">MultipartFile</a> interface.</p>
 </div>
 </div>
 <div class="sect3">
@@ -2817,7 +2847,7 @@ This technique for rendering JSON may be ok for very simple responses, but in ge
 <p><code>maxRequestSize</code> = The maximum size allowed for a multipart/form-data request.</p>
 </div>
 <div class="paragraph">
-<p>The <code>spring.servlet.multipart</code> namespace also supports Spring Boot&#8217;s <code>location</code>, <code>fileSizeThreshold</code>, <code>enabled</code>, <code>resolveLazily</code>, and <code>strictServletCompliance</code> properties. See the <a href="https://docs.spring.io/spring-boot/4.1.1/reference/../appendix/application-properties/index.html">Spring Boot multipart application properties</a> reference for the complete list.
+<p>The <code>spring.servlet.multipart</code> namespace also supports Spring Boot&#8217;s <code>location</code>, <code>fileSizeThreshold</code>, <code>enabled</code>, <code>resolveLazily</code>, and <code>strictServletCompliance</code> properties. See the <a href="https://docs.spring.io/spring-boot/4.1.3/reference/../appendix/application-properties/index.html">Spring Boot multipart application properties</a> reference for the complete list.
 The former <code>grails.controllers.upload</code> configuration is no longer supported. Applications using it fail at startup with a message explaining how to migrate to <code>spring.servlet.multipart</code>.</p>
 </div>
 <div class="paragraph">
@@ -3707,7 +3737,7 @@ Embedding data received from user input has the risk of making your application 
 <p><code>application</code> - The <a href="https://jakarta.ee/specifications/platform/10/apidocs/jakarta/servlet/ServletContext.html">javax.servlet.ServletContext</a> instance</p>
 </li>
 <li>
-<p><code>applicationContext</code> The Spring <a href="https://docs.spring.io/spring-framework/docs/7.0.9/javadoc-api/org/springframework/context/ApplicationContext.html">ApplicationContext</a> instance</p>
+<p><code>applicationContext</code> The Spring <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/context/ApplicationContext.html">ApplicationContext</a> instance</p>
 </li>
 <li>
 <p><code>flash</code> - The <a href="../ref/Controllers/flash.html">flash</a> object</p>
@@ -4476,11 +4506,11 @@ The section on <a href="#taglibs">Tag Libraries</a> covers how to add your own c
 <tbody>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>params</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://grails.apache.org/docs/8.0.0/api/grails/util/TypeConvertingMap.html">TypeConvertingMap</a>, so <code>params.id</code> and <code>params.int('max')</code> both resolve</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://grails.apache.org/docs/8.0.1/api/grails/util/TypeConvertingMap.html">TypeConvertingMap</a>, so <code>params.id</code> and <code>params.int('max')</code> both resolve</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>flash</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://grails.apache.org/docs/8.0.0/api/grails/web/mvc/FlashScope.html">FlashScope</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="https://grails.apache.org/docs/8.0.1/api/grails/web/mvc/FlashScope.html">FlashScope</a></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>request</code>, <code>response</code>, <code>session</code></p></td>
@@ -4837,6 +4867,9 @@ The other opt-ins in the <code>grails { compileStatic { } }</code> block describ
 </div>
 <div class="paragraph">
 <p>Views rendered from that controller would be decorated with the <code>grails-app/views/layouts/custom/customer.gsp</code> template.</p>
+</div>
+<div class="paragraph">
+<p>A layout name, wherever it is given, may use <code>..</code> to name a view elsewhere in <code>grails-app/views</code>: <code>../shared/main</code> names <code>grails-app/views/shared/main.gsp</code>. A name that would reach above <code>grails-app/views</code>, such as <code>../../main</code>, or whose path still contains <code>%</code> once its <code>..</code> segments are applied, names no layout, and the page is rendered without one. Nor does a name whose path the view locator would read as a resource location, such as <code>file:</code> or <code>classpath:</code> followed by a path, or as a path above the directory it looks the layout up in. Like a view, a layout is looked up in <code>grails-app/views</code> and, where it is not found there, at the root of the application.</p>
 </div>
 </div>
 <div class="sect3">
@@ -5209,11 +5242,11 @@ technology and nothing else of the Grails runtime.</p>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy">plugins {
     id <span class="string"><span class="delimiter">'</span><span class="content">org.springframework.boot</span><span class="delimiter">'</span></span>
-    id <span class="string"><span class="delimiter">'</span><span class="content">org.apache.grails.gradle.grails-gsp</span><span class="delimiter">'</span></span> version <span class="string"><span class="delimiter">'</span><span class="content">8.0.0</span><span class="delimiter">'</span></span>  <i class="conum" data-value="1"></i><b>(1)</b>
+    id <span class="string"><span class="delimiter">'</span><span class="content">org.apache.grails.gradle.grails-gsp</span><span class="delimiter">'</span></span> version <span class="string"><span class="delimiter">'</span><span class="content">8.0.1</span><span class="delimiter">'</span></span>  <i class="conum" data-value="1"></i><b>(1)</b>
 }
 
 dependencies {
-    implementation platform(<span class="string"><span class="delimiter">'</span><span class="content">org.apache.grails:grails-bom:8.0.0</span><span class="delimiter">'</span></span>)
+    implementation platform(<span class="string"><span class="delimiter">'</span><span class="content">org.apache.grails:grails-bom:8.0.1</span><span class="delimiter">'</span></span>)
     implementation <span class="string"><span class="delimiter">'</span><span class="content">org.apache.grails.views:grails-gsp-spring-boot</span><span class="delimiter">'</span></span>  <i class="conum" data-value="2"></i><b>(2)</b>
 }</code></pre>
 </div>
@@ -5344,6 +5377,74 @@ your own if you want a link to a controller to resolve.</p>
 </div>
 </div>
 <div class="sect3">
+<h4 id="_encoding_expressions">Encoding Expressions</h4>
+<div class="paragraph">
+<p>GSP encodes the value of every <code>${&#8230;&#8203;}</code> expression with the codec <code>grails.views.gsp.codecs.expression</code> names, and
+its built-in default is <code>html</code>, which is why a Grails application encodes expressions as HTML. A Spring Boot
+application has no codecs until it chooses one for expressions, so it writes the value as it is. To encode it as
+HTML, set the property:</p>
+</div>
+<div class="listingblock">
+<div class="title">application.properties</div>
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="properties">grails.views.gsp.codecs.expression=html</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Choosing an expression codec, with this property or, when it is not set, with <code>grails.views.default.codec</code>, makes the
+<code>HTML</code>, <code>HTML4</code>, <code>JavaScript</code>, <code>URL</code> and <code>Raw</code> codecs available, as well as <code>none</code>, which is always there. A page
+directive, a tag&#8217;s <code>encodeAs</code> attribute and the <code>encodeAs*</code> methods can then name any of them; see
+<a href="security.html#xssPrevention">Cross Site Scripting (XSS) prevention</a>. The <code>JSON</code> and <code>XML</code> codecs and codec classes of the
+application&#8217;s own are not registered. A value that is empty or <code>none</code> chooses no codec, and the other codec settings
+(<code>grails.views.gsp.codecs.scriptlet</code>, <code>staticparts</code>, <code>taglib</code> and <code>taglibdefault</code>, and <code>grails.views.gsp.htmlcodec</code>)
+do not make the codecs available on their own: a page directive or a tag that names a codec then finds none.</p>
+</div>
+<div class="paragraph">
+<p>Without codecs, a page still names the HTML codec for its expressions, GSP&#8217;s default, and every page looks up the
+<code>Raw</code> codec when it starts rendering, so the first page also logs that no codec named <code>Raw</code> is registered, whether or
+not it has tags. The first time a codec name is not found it is logged as a warning, and the output is not encoded with
+it.</p>
+</div>
+<div class="paragraph">
+<p>A page compiled at build time keeps the expression codec it was compiled with. <code>compileGroovyPages</code> reads
+<code>grails-app/conf/application.yml</code> and <code>application.groovy</code>, not <code>application.properties</code>, so in a Spring Boot
+application it compiles every page with <code>html</code>, and the property set when the application runs only decides whether
+that codec is available. Not set, empty or <code>none</code>: compiled pages write expressions as they are, and log the warning.
+<code>html</code>: they encode them as HTML. Any other codec: they still encode them as HTML, while a page rendered from its
+template uses the codec set. A page directive (<code>&lt;%@ page expressionCodec="&#8230;&#8203;" %&gt;</code>) is compiled into the page too, so
+it names the same codec whether the page was compiled at build time or is rendered from its template.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_decorating_with_sitemesh">Decorating with SiteMesh</h4>
+<div class="paragraph">
+<p>Pages are decorated with GSP layouts through SiteMesh&#8217;s view-resolver integration, the default of the SiteMesh
+Spring Boot starter. Its filter integration (<code>sitemesh.integration=filter</code>) dispatches to a decorator by its URL, and a
+GSP layout has none, so with it a GSP layout decorates nothing. The GSP defaults of the <code>sitemesh.decorator.*</code>
+properties still apply: a page that selects a layout, with <code>&lt;meta name="layout"&gt;</code> or through the default layout
+(<code>sitemesh.decorator.default</code>), is answered with an empty body, since the filter cannot reach that decorator. Set
+<code>sitemesh.decorator.default</code> to an empty value, and configure decorators the filter can reach by URL, to serve pages
+with it. <code>&lt;g:applyLayout&gt;</code> needs the view-resolver integration, and fails saying so.</p>
+</div>
+<div class="paragraph">
+<p>An application that decorates with SiteMesh&#8217;s own decorators rather than GSP layouts excludes the GSP layout support
+with the <code>spring.autoconfigure.exclude</code> property:</p>
+</div>
+<div class="listingblock">
+<div class="title">application.properties</div>
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="properties">spring.autoconfigure.exclude=org.grails.plugins.sitemesh3.Sitemesh3AutoConfiguration</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The <code>sitemesh.decorator.<strong></code> properties then keep SiteMesh&#8217;s own defaults, such as decorators under <code>/decorators/</code>
+selected with a <code>decorator</code> meta tag, rather than the GSP ones: layouts under <code>/layouts/</code>, selected with a <code>layout</code>
+meta tag, the request attribute <code>&lt;g:applyLayout&gt;</code> selects its layout with, and the default layout. Only the property
+is detected: an exclusion with <code>@SpringBootApplication(exclude = &#8230;&#8203;)</code> or <code>@EnableAutoConfiguration(exclude = &#8230;&#8203;)</code>
+keeps the GSP defaults, which the application then overrides with <code>sitemesh.decorator.</strong></code> properties of its own.</p>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_configuration">Configuration</h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -5362,7 +5463,7 @@ your own if you want a link to a controller to resolve.</p>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>spring.gsp.templateRoots</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>classpath:/templates</code>, or <code>./src/main/resources/templates</code> when it exists</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Where templates are loaded from. A <code>file:</code> root renders the templates themselves.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Where templates are loaded from, as a comma-separated value or a list. A <code>file:</code> root renders the templates themselves.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>spring.gsp.reloadingEnabled</code></p></td>
@@ -5385,6 +5486,13 @@ resolvers after this one.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>sitemesh.decorator.default</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>application</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The layout a page is decorated with when it names none.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>grails.views.gsp.codecs.expression</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">not set</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The codec the value of a <code>${&#8230;&#8203;}</code> expression is encoded with. Set it to <code>html</code> to encode it as HTML, which also makes
+the other codecs available. Not set, empty or <code>none</code>, expressions are written unencoded, and a page compiled at build
+time keeps the codec it was compiled with.</p></td>
 </tr>
 </tbody>
 </table>
@@ -6253,7 +6361,7 @@ not have this problem: the task rewrites the index from the sources each time it
 </div>
 <div class="paragraph">
 <p>Besides this you have to configure Grails to scan for the JSP tld files.
-This is configured with the <code>grails.gsp.tldScanPattern</code> setting. It accepts a comma separated String value. Spring&#8217;s PathMatchingResourcePatternResolver is used to resolve the patterns.</p>
+This is configured with the <code>grails.gsp.tldScanPattern</code> setting. It accepts a comma separated String value or a list. Spring&#8217;s PathMatchingResourcePatternResolver is used to resolve the patterns.</p>
 </div>
 <div class="paragraph">
 <p>For example, you could scan for all available tld files by adding this to <code>application.yml</code>:</p>
@@ -7402,7 +7510,7 @@ If you supply templates in a plugin you should consider declaring a <code>&lt;%@
 
 
 <div class="paragraph">
-<p>JSON views are written in Groovy, end with the file extension <code>gson</code> and reside in the <code>grails-app/views</code> directory.  They allow rendering of JSON responses using Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.3/html/gapi/groovy/json/StreamingJsonBuilder.html">StreamingJsonBuilder</a> by providing a DSL for producing output in the JSON format. A hello world example can be seen below:</p>
+<p>JSON views are written in Groovy, end with the file extension <code>gson</code> and reside in the <code>grails-app/views</code> directory.  They allow rendering of JSON responses using Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/json/StreamingJsonBuilder.html">StreamingJsonBuilder</a> by providing a DSL for producing output in the JSON format. A hello world example can be seen below:</p>
 </div>
 <div class="listingblock">
 <div class="title"><code>grails-app/views/hello.gson</code></div>
@@ -7421,7 +7529,7 @@ If you supply templates in a plugin you should consider declaring a <code>&lt;%@
 </div>
 </div>
 <div class="paragraph">
-<p>The <code>json</code> variable is an instance of <a href="https://docs.groovy-lang.org/5.1.3/html/gapi/groovy/json/StreamingJsonBuilder.html">StreamingJsonBuilder</a>. See the <a href="https://docs.groovy-lang.org/5.1.3/html/documentation/core-domain-specific-languages.html#_streamingjsonbuilder">documentation</a> in the Groovy user guide for more information on <code>StreamingJsonBuilder</code>.</p>
+<p>The <code>json</code> variable is an instance of <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/json/StreamingJsonBuilder.html">StreamingJsonBuilder</a>. See the <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/core-domain-specific-languages.html#_streamingjsonbuilder">documentation</a> in the Groovy user guide for more information on <code>StreamingJsonBuilder</code>.</p>
 </div>
 <div class="paragraph">
 <p>More example usages:</p>
@@ -7499,7 +7607,7 @@ json.message {
     //...
     dependencies {
         //...
-        classpath platform("org.apache.grails:grails-gradle-bom:8.0.0")
+        classpath platform("org.apache.grails:grails-gradle-bom:8.0.1")
         classpath "org.apache.grails:grails-gradle-plugins"
     }
 }</code></pre>
@@ -8143,7 +8251,7 @@ The methods available are only a subset of the methods available via the <code>H
 <i class="fa icon-note" title="Note"></i>
 </td>
 <td class="content">
-For more complex message lookups the <code>messageSource</code> property is an instance of the Spring <a href="https://docs.spring.io/spring-framework/docs/7.0.9/javadoc-api//org/springframework/context/MessageSource.html">MessageSource</a> class.
+For more complex message lookups the <code>messageSource</code> property is an instance of the Spring <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api//org/springframework/context/MessageSource.html">MessageSource</a> class.
 </td>
 </tr>
 </table>
@@ -9386,7 +9494,7 @@ json jsonapi.render(book, [<span class="key">expand</span>: <span class="string"
 <p>The JSON Views plugin registers a bean called <code>jsonTemplateEngine</code> of type <a href="../api/grails/plugin/json/view/JsonViewTemplateEngine.html">JsonViewTemplateEngine</a>.</p>
 </div>
 <div class="paragraph">
-<p>This class is a regular Groovy <a href="https://docs.groovy-lang.org/5.1.3/html/documentation/template-engines.html">TemplateEngine</a>, and you can use the engine to render JSON views outside the scope of an HTTP request.</p>
+<p>This class is a regular Groovy <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/template-engines.html">TemplateEngine</a>, and you can use the engine to render JSON views outside the scope of an HTTP request.</p>
 </div>
 <div class="paragraph">
 <p>For example:</p>
@@ -9624,7 +9732,7 @@ The new testing trait, like the testing framework, requires Spock.
         maven { url "https://repo.grails.org/grails/restricted" }
     }
     dependencies {
-        classpath platform('org.apache.grails:grails-bom:8.0.0')
+        classpath platform('org.apache.grails:grails-bom:8.0.1')
         classpath "org.apache.grails:grails-gradle-plugins"
     }
 }
@@ -9961,7 +10069,7 @@ Boot does, a UTC instant with millisecond precision in the default <code>GMT</co
 
 
 <div class="paragraph">
-<p>It is possible to register custom converters to change how a given class is rendered with json views. To do so, create a class that implements <a href="https://docs.groovy-lang.org/5.1.3/html/gapi/groovy.json.JsonGenerator.Converter.html">Converter</a>. Then you must register the class in <code>src/main/resources/META-INF/services/groovy.json.JsonGenerator$Converter</code>.</p>
+<p>It is possible to register custom converters to change how a given class is rendered with json views. To do so, create a class that implements <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy.json.JsonGenerator.Converter.html">Converter</a>. Then you must register the class in <code>src/main/resources/META-INF/services/groovy.json.JsonGenerator$Converter</code>.</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -10102,7 +10210,7 @@ If you using the <code>log</code> variable then you will need to enabling loggin
 <p>Markup Views are written in Groovy, end with the file extension <code>gml</code> and reside in the <code>grails-app/views</code> directory.</p>
 </div>
 <div class="paragraph">
-<p>The Markup Views plugin uses Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.3/html/documentation/template-engines.html#_the_markuptemplateengine">MarkupTemplateEngine</a> and you can mostly use the <a href="https://docs.groovy-lang.org/5.1.3/html/documentation/template-engines.html#_the_markuptemplateengine">Groovy user guide</a> as a reference for the syntax.</p>
+<p>The Markup Views plugin uses Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/template-engines.html#_the_markuptemplateengine">MarkupTemplateEngine</a> and you can mostly use the <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/template-engines.html#_the_markuptemplateengine">Groovy user guide</a> as a reference for the syntax.</p>
 </div>
 <div class="paragraph">
 <p>Example Markup View:</p>
@@ -10130,7 +10238,7 @@ cars {
 </div>
 </div>
 <div class="paragraph">
-<p>For further examples see Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.3/html/documentation/template-engines.html#_the_markuptemplateengine">MarkupTemplateEngine</a> documentation.</p>
+<p>For further examples see Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/template-engines.html#_the_markuptemplateengine">MarkupTemplateEngine</a> documentation.</p>
 </div>
 <div class="paragraph">
 <p>All Markup views subclass the <a href="../api/grails/plugin/markup/view/MarkupViewTemplate.html">MarkupViewTemplate</a> class by default.</p>
@@ -10166,7 +10274,7 @@ cars {
     ...
     dependencies {
         ...
-        classpath platform('org.apache.grails:grails-gradle-bom:8.0.0')
+        classpath platform('org.apache.grails:grails-gradle-bom:8.0.1')
         classpath 'org.apache.grails:grails-gradle-plugins'
     }
 }</code></pre>
@@ -10241,7 +10349,7 @@ apply <span class="key">plugin</span>: <span class="string"><span class="delimit
 
 
 <div class="paragraph">
-<p>Markup views configuration can be altered with <code>grails-app/conf/application.yml</code>. Any of the properties within the <a href="../api/grails/plugin/markup/view/MarkupViewConfiguration.html">MarkupViewConfiguration</a> class and Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.3/html/gapi/groovy/text/markup/TemplateConfiguration.html">TemplateConfiguration</a> class can be set.</p>
+<p>Markup views configuration can be altered with <code>grails-app/conf/application.yml</code>. Any of the properties within the <a href="../api/grails/plugin/markup/view/MarkupViewConfiguration.html">MarkupViewConfiguration</a> class and Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/text/markup/TemplateConfiguration.html">TemplateConfiguration</a> class can be set.</p>
 </div>
 <div class="paragraph">
 <p>For example:</p>
@@ -11407,6 +11515,9 @@ them it is necessary to add the parameter <code>keepParamsWhenRedirect: true</co
 <p>With this configuration, an <code>IllegalArgumentException</code> will be handled by the <code>illegalArgument</code> action in <code>ErrorsController</code>, a <code>NullPointerException</code> will be handled by the <code>nullPointer</code> action, and a <code>MyException</code> will be handled by the <code>customException</code> action. Other exceptions will be handled by the catch-all rule and use the <code>/errors/serverError</code> view.</p>
 </div>
 <div class="paragraph">
+<p>A mapping matches the exception that was thrown or its root cause, so <code>exception: MyException</code> handles a <code>MyException</code> whatever caused it, and also an exception caused by a <code>MyException</code>. Where both have a mapping, the one for the exception that was thrown is used. Where several mappings match the same exception, such as one for <code>IllegalArgumentException</code> and one for <code>RuntimeException</code>, the one declared last is used.</p>
+</div>
+<div class="paragraph">
 <p>You can access the exception from your custom error handling view or controller action using the request&#8217;s <code>exception</code> attribute like so:</p>
 </div>
 <div class="listingblock">
@@ -12078,7 +12189,7 @@ is being provided by a plugin.</p>
 </tbody>
 </table>
 <div class="paragraph">
-<p>Some of these settings come directly from Spring Boot and can change in future versions. See <a href="https://docs.spring.io/spring-framework/docs/7.0.9/javadoc-api//org/springframework/web/cors/CorsConfiguration.html#applyPermitDefaultValues">Spring CORS Configuration Documentation</a></p>
+<p>Some of these settings come directly from Spring Boot and can change in future versions. See <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api//org/springframework/web/cors/CorsConfiguration.html#applyPermitDefaultValues">Spring CORS Configuration Documentation</a></p>
 </div>
 <div class="paragraph">
 <p>All of those settings can be easily overridden.</p>
@@ -12412,7 +12523,7 @@ Specifying at least one mapping will disable the creation of the global mapping 
 </ul>
 </div>
 <div class="paragraph">
-<p>All named arguments except for <code>uri</code> accept either a String or a Regex expression. The <code>uri</code> argument supports a String path that is compatible with Spring&#8217;s <a href="https://docs.spring.io/spring-framework/docs/7.0.9/javadoc-api/org/springframework/util/AntPathMatcher.html">AntPathMatcher</a>.  The possible named arguments are:</p>
+<p>All named arguments except for <code>uri</code> accept either a String or a Regex expression. The <code>uri</code> argument supports a String path that is compatible with Spring&#8217;s <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/util/AntPathMatcher.html">AntPathMatcher</a>.  The possible named arguments are:</p>
 </div>
 <div class="ulist">
 <ul>
