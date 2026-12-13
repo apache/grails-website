@@ -2,7 +2,7 @@
                       "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
 <head>
-    <title>15 Testing 7.0.17</title>
+    <title>15 Testing 7.0.18</title>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <link rel="stylesheet" href="../css/main.css" type="text/css" media="screen, print" title="Style" charset="utf-8"/>
     <link rel="stylesheet" href="../css/pdf.css" type="text/css" media="print" title="PDF" charset="utf-8"/>
@@ -181,7 +181,7 @@ Companies deploy assistants like this [](https://kapa.ai) on docs via [website w
                 <div class="project">
                     <h1>15 Testing</h1>
 
-                    <p><strong>Version:</strong> 7.0.17</p>
+                    <p><strong>Version:</strong> 7.0.18</p>
                 </div>
 
                 
@@ -2586,6 +2586,9 @@ If individual methods within a <code>cleanupAfterSpec = true</code> spec also ha
 <pre class="CodeRay highlight"><code data-lang="bash">./gradlew integrationTest -Dgrails.testing.cleanup.debug=true -Dgrails.testing.cleanup.validate=true</code></pre>
 </div>
 </div>
+<div class="paragraph">
+<p>The Grails Gradle plugin passes a <code>grails.</code> system property given to Gradle on to the tests without that prefix, as <code>testing.cleanup.debug</code> and <code>testing.cleanup.validate</code> here. Since Grails 7.0.18 the cleanup reads these names too, when the test task does not set the property under its full name: <code>systemProperty('grails.testing.cleanup.validate', 'false')</code> on a test task turns the validation off for its tests, whatever is given to Gradle. In earlier versions, set the properties on the test task instead, for example <code>tasks.named('integrationTest') { systemProperty('grails.testing.cleanup.debug', 'true') }</code>.</p>
+</div>
 </div>
 </div>
 <div class="sect3">
@@ -2668,6 +2671,36 @@ import org.springframework.beans.factory.annotation.*
 </div>
 <div class="paragraph">
 <p>When the test is run the application container will be loaded up in the background and you can send requests to the running application using the Geb API.</p>
+</div>
+<div class="paragraph">
+<p>Web applications generated with Grails Forge include the <code>geb-with-testcontainers</code> feature by default. Its functional spec extends <code>ContainerGebSpec</code>, which runs the browser in a container and therefore needs Docker or a compatible container runtime. See the <a href="https://github.com/apache/grails-core/tree/7.0.x/grails-geb#readme">Grails Geb plugin README</a> for details.</p>
+</div>
+<div class="paragraph">
+<p>To run functional tests against browsers installed on your machine instead, select the <code>geb-with-local-browsers</code> feature. Before Grails 7.0.18 this feature was named <code>geb-with-webdriver-binaries</code>. It replaces <code>geb-with-testcontainers</code>, and the two features cannot be selected together. The generated project then contains:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>a functional spec that extends <code>GebSpec</code></p>
+</li>
+<li>
+<p>a <code>src/integration-test/resources/GebConfig.groovy</code> with one Geb environment per browser, such as <code>chrome</code>, <code>chromeHeadless</code>, <code>firefox</code> and <code>firefoxHeadless</code></p>
+</li>
+<li>
+<p>a <code>build.gradle</code> that passes the <code>geb.env</code> system property to the test JVM</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Select a browser by passing the Geb environment to Gradle:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="console">$ ./gradlew integrationTest -Dgeb.env=firefoxHeadless</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Selenium Manager, which is part of Selenium, downloads the WebDriver binary that matches the installed browser version.</p>
 </div>
 <div class="paragraph">
 <p>Note that the application is only loaded once for the entire test run, so functional tests share the state of the application across the whole suite.</p>
@@ -2783,6 +2816,32 @@ Docker must be available for Testcontainers to start a MongoDB container.
 <div class="paragraph">
 <p>If a shared <code>MongoDatastore</code> field is declared and <code>shouldInitializeDatastore()</code> returns <code>true</code> (the default), the datastore is bootstrapped against domain classes in the packages returned by <code>getMongoPackages()</code> (defaults to the package of the specification).</p>
 </div>
+<div class="sect2">
+<h3 id="_sharing_a_container_with_test_helpers">Sharing a Container with Test Helpers</h3>
+<div class="paragraph">
+<p>Since Grails 7.0.18, a unit-test helper that is not a specification can call the public
+<code>org.apache.grails.testing.mongo.StartMongoGrailsUnitExtension.getSharedContainer()</code> accessor. This lets the helper
+reuse the container that <code>AutoStartedMongoSpec</code> instances on the same thread share instead of starting another one.
+The first request on a thread starts its container; later requests on that thread return the same container.</p>
+</div>
+<div class="paragraph">
+<p>Call the accessor after Spock has started its global extensions, for example from <code>setupSpec()</code> or a helper called
+by it:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">import</span> <span class="include">org.apache.grails.testing.mongo.StartMongoGrailsUnitExtension</span>
+
+<span class="keyword">def</span> container = StartMongoGrailsUnitExtension.getSharedContainer()</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The accessor throws <code>IllegalStateException</code> before the unit-test extension has started or after it has stopped.
+Spock manages the extension&#8217;s lifecycle, and the extension stops the shared containers when the test run ends.
+Callers must not stop the returned container or invoke the extension&#8217;s lifecycle methods themselves: another
+specification or helper can still need the container.</p>
+</div>
+</div>
 </div>
 </div>
 <div class="sect1">
@@ -2790,6 +2849,12 @@ Docker must be available for Testcontainers to start a MongoDB container.
 <div class="sectionbody">
 <div class="paragraph">
 <p>For integration tests, Spock global extensions start a single MongoDB container for the test run when MongoDB is not already listening on port <code>27017</code>. Connection details are exposed via system properties such as <code>grails.mongodb.url</code>, <code>grails.mongodb.host</code>, and <code>grails.mongodb.port</code>.</p>
+</div>
+<div class="paragraph">
+<p>The extension stops a container it started when the test run ends. It does not stop an existing MongoDB server.</p>
+</div>
+<div class="paragraph">
+<p>Since Grails 7.0.18, if MongoDB is not listening on port <code>27017</code> and the container cannot be started, for example because Docker is not available, every specification annotated with <code>@Integration</code> fails with the reason, and the other specifications still run.</p>
 </div>
 </div>
 </div>

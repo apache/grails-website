@@ -2,7 +2,7 @@
                       "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
 <head>
-    <title>8 The Web Layer 7.0.17</title>
+    <title>8 The Web Layer 7.0.18</title>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <link rel="stylesheet" href="../css/main.css" type="text/css" media="screen, print" title="Style" charset="utf-8"/>
     <link rel="stylesheet" href="../css/pdf.css" type="text/css" media="print" title="PDF" charset="utf-8"/>
@@ -181,7 +181,7 @@ Companies deploy assistants like this [](https://kapa.ai) on docs via [website w
                 <div class="project">
                     <h1>8 The Web Layer</h1>
 
-                    <p><strong>Version:</strong> 7.0.17</p>
+                    <p><strong>Version:</strong> 7.0.18</p>
                 </div>
 
                 
@@ -1780,6 +1780,9 @@ grails.databinding.autoGrowCollectionLimit = <span class="integer">128</span>
 </div>
 </div>
 <div class="paragraph">
+<p>A text of more than 1,000 characters, such as a form field or a quoted value in a JSON request body, is not converted to a <code>BigDecimal</code>, a <code>BigInteger</code> or a <code>Number</code> property, or to an array of one of these types, either. The property gets a type mismatch error, as it does for a text that is not a number. This also holds when the text is one value of a repeated form field or one element of a JSON array, even where the property would have been given another of the values, and, for an array property, when it is one part of a text whose parts are separated by commas. Shorter texts are converted as before.</p>
+</div>
+<div class="paragraph">
 <p>Although we have not yet covered error codes (for more information see the section on <a href="validation.html">validation</a>), for type conversion errors you would want a message from the <code>grails-app/i18n/messages.properties</code> file to use for the error. You can use a generic error message handler such as:</p>
 </div>
 <div class="listingblock">
@@ -1794,6 +1797,9 @@ grails.databinding.autoGrowCollectionLimit = <span class="integer">128</span>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy">typeMismatch.Book.publisherURL=The publisher <span class="predefined-type">URL</span> you specified is not a valid <span class="predefined-type">URL</span></code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>A number whose <code>BigDecimal</code> scale is beyond 1,000 either way, such as <code>1e-1001</code> (scale 1,001) or <code>1e1001</code> (scale -1,001) in a JSON request body, is not bound to a property of any type either, and neither is a list, an array or a map that holds one at any depth, such as the list <code>[{"id": 1e-1001}]</code>. The property gets a type mismatch error, as for <code>a-bad-url</code> above. Nor is a domain class instance looked up by such a number: a domain class action argument whose request body has one as its <code>id</code> is <code>null</code>, as when the lookup fails.</p>
 </div>
 </div>
 <div class="sect3">
@@ -2373,6 +2379,9 @@ bindData(p, params, [<span class="key">exclude</span>: <span class="string"><spa
 </div>
 </div>
 <div class="paragraph">
+<p>The properties the class itself keeps out of binding, through a <code>bindable: false</code> constraint, its <code>transients</code> or a <code>transient</code> field, stay excluded: <code>exclude</code> narrows the list of bindable properties described below, it does not replace it.</p>
+</div>
+<div class="paragraph">
 <p>Or include only certain properties:</p>
 </div>
 <div class="listingblock">
@@ -2395,6 +2404,15 @@ If an empty List is provided as a value for the <code>include</code> parameter t
 </div>
 <div class="paragraph">
 <p>The <a href="../ref/Constraints/bindable.html">bindable</a> constraint can be used to globally prevent data binding for certain properties.</p>
+</div>
+<div class="paragraph">
+<p>When no <code>include</code> list is given, binding is restricted to a list of bindable properties that Grails generates for the class when it is compiled: its statically typed instance properties and those it inherits, less the properties its <code>constraints</code> mark <code>bindable: false</code>, the properties named in its <code>transients</code> list and its <code>transient</code> fields, plus any property its <code>constraints</code> mark <code>bindable: true</code>. Domain classes, command objects and any other class that implements <code>grails.validation.Validateable</code> or declares <code>constraints</code> or <code>transients</code> get this list, as do the classes that extend them, wherever they are compiled, in the application, in a plugin, or in another module of a multi-project build, provided the data binding library, <code>grails-web-databinding</code>, is on that compilation&#8217;s classpath, as it is in a Grails application or plugin. A library module that compiles against GORM alone generates no list. A class with none of these is bound without restriction.</p>
+</div>
+<div class="paragraph">
+<p>A class compiled against an already compiled parent, such as a parent in a plugin or in another module, takes the parent&#8217;s bindable properties from the compiled parent. If the parent was compiled by an earlier version of Grails, or without the data binding library on its compile classpath, the compiler warns that the list of the subclass is derived from the parent&#8217;s bytecode, which does not carry the parent&#8217;s <code>bindable</code> constraints or its <code>transients</code>, and asks for the parent to be recompiled.</p>
+</div>
+<div class="paragraph">
+<p>A property that holds a validation result, of type <code>org.springframework.validation.Errors</code>, such as the <code>errors</code> property of a domain class or of a <code>Validateable</code> object, is never bound from request data.</p>
 </div>
 </div>
 
@@ -4373,6 +4391,9 @@ The section on <a href="#taglibs">Tag Libraries</a> covers how to add your own c
 <div class="paragraph">
 <p>Views rendered from that controller would be decorated with the <code>grails-app/views/layouts/custom/customer.gsp</code> template.</p>
 </div>
+<div class="paragraph">
+<p>A layout name, wherever it is given, may use <code>..</code> to name a view elsewhere in <code>grails-app/views</code>: <code>../shared/main</code> names <code>grails-app/views/shared/main.gsp</code>. A name that would reach above <code>grails-app/views</code>, such as <code>../../main</code>, or whose path still contains <code>%</code> once its <code>..</code> segments are applied, names no layout, and the page is rendered without one. Nor does a name whose path the view locator would read as a resource location, such as <code>file:</code> or <code>classpath:</code> followed by a path, or as a path above the directory it looks the layout up in. Like a view, a layout is looked up in <code>grails-app/views</code> and, where it is not found there, at the root of the application.</p>
+</div>
 </div>
 <div class="sect3">
 <h4 id="_layout_by_convention">Layout by Convention</h4>
@@ -5990,7 +6011,7 @@ If the <code>bean</code> attribute was not supplied to <code>f:field</code> then
 <div class="ulist">
 <ul>
 <li>
-<p>An i18n message using the key '<em>beanClass</em>.<em>path</em>.label'. For example when using <code>&lt;f:field bean="authorInstance" property="book.title"/&gt;</code> the plugin will try the i18n key <code>author.book.title.label</code>. If the property path contains any index it is removed so <code>&lt;f:field bean="authorInstance" property="books<a href="#0">[0]</a>.title"/&gt;</code> would use the key <code>author.books.title.label</code>.</p>
+<p>An i18n message using the key '<em>beanClass</em>.<em>path</em>.label'. For example when using <code>&lt;f:field bean="authorInstance" property="book.title"/&gt;</code> the plugin will try the i18n key <code>author.book.title.label</code>. If the property path contains any index it is removed so <code>&lt;f:field bean="authorInstance" property="books[0].title"/&gt;</code> would use the key <code>author.books.title.label</code>.</p>
 </li>
 <li>
 <p>For classes using the same bean class as properties, it is possible to get a key without the class name prefixed. If the configuration value <code>grails.plugin.fields.i18n.addPathFromRoot</code> is set to <code>true</code> (default: <code>false</code>). <em>Example</em>: a class <code>Publisher</code> has two <code>Address</code> properties <code>authorAddress</code> and <code>printAddress</code>. With <code>addPathFromRoot=true</code> they will share the key <code>address.city.label</code>. The same goes if <code>Author</code> and <code>Publisher</code> had a <code>Book book</code>, the key would be <code>book.title.label</code>, and if they both had a <code>List&lt;Book&gt; books</code> the key would be <code>books.title.label</code></p>
@@ -6347,7 +6368,7 @@ json.message {
     //...
     dependencies {
         //...
-        classpath platform("org.apache.grails:grails-gradle-bom:7.0.17")
+        classpath platform("org.apache.grails:grails-gradle-bom:7.0.18")
         classpath "org.apache.grails:grails-gradle-plugins"
     }
 }</code></pre>
@@ -7776,7 +7797,7 @@ json {
 <h2 id="_specifying_the_hal_content_type">Specifying the HAL Content Type</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>The default HAL response content type is <code>application/hal+json</code>, however as discussed in the section on <a href="#mime">TypesCustom Mime Type</a> you can define your own response content types to represent your resources.</p>
+<p>The default HAL response content type is <code>application/hal+json</code>, however as discussed in the section on <a href="#mimeTypes">custom MIME types</a> you can define your own response content types to represent your resources.</p>
 </div>
 <div class="paragraph">
 <p>For example given the following configuration in <code>grails-app/conf/application.yml</code>:</p>
@@ -8465,7 +8486,7 @@ The new testing trait, like the testing framework, requires Spock.
         maven { url "https://repo.grails.org/grails/restricted" }
     }
     dependencies {
-        classpath platform('org.apache.grails:grails-bom:7.0.17')
+        classpath platform('org.apache.grails:grails-bom:7.0.18')
         classpath "org.apache.grails:grails-gradle-plugins"
     }
 }
@@ -8940,7 +8961,7 @@ cars {
     ...
     dependencies {
         ...
-        classpath platform('org.apache.grails:grails-gradle-bom:7.0.17')
+        classpath platform('org.apache.grails:grails-gradle-bom:7.0.18')
         classpath 'org.apache.grails:grails-gradle-plugins'
     }
 }</code></pre>
@@ -9822,6 +9843,18 @@ them it is necessary to add the parameter <code>keepParamsWhenRedirect: true</co
 }</code></pre>
 </div>
 </div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+A problem reaching the error handler does not replace the exception being handled. If the mapping for a status code cannot be resolved for a request, or an error-handling controller cannot be forwarded to because the request did not pass through the Grails filters - a Spring <code>MockMvc</code> test that leaves out the application&#8217;s filters, for example - the problem is logged and the <code>/error</code> view renders the original exception instead.
+</td>
+</tr>
+</table>
+</div>
 <div class="admonitionblock warning">
 <table>
 <tr>
@@ -10636,7 +10669,17 @@ Specifying at least one mapping will disable the creation of the global mapping 
 </div>
 </div>
 <div class="paragraph">
-<p>The <code>afterView</code> method is executed after view rendering completes. If an exception occurs, the exception is available using the <code>throwable</code> property of the <a href="../api/grails/artefact/Interceptor.html">Interceptor</a> trait.</p>
+<p>The <code>afterView</code> method is executed after view rendering completes. If an exception occurs, it is available using the <code>throwable</code> property of the <a href="../api/grails/artefact/Interceptor.html">Interceptor</a> trait. The property has type <code>Throwable</code>, so it can hold an <code>Error</code> as well as an <code>Exception</code>:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>An <code>Error</code> thrown by an action arrives wrapped in an exception. Use <code>getCause()</code> to reach it.</p>
+</li>
+<li>
+<p>An <code>Error</code> thrown outside the action, for example by a servlet filter, is handed to the servlet container&#8217;s error page, and interceptors that match the error page&#8217;s action run for that dispatch. If the error page passes the error to its model as <code>exception</code>, <code>throwable</code> holds it as the container provided it: Undertow passes the <code>Error</code> itself, while Tomcat wraps it in a <code>ServletException</code>.</p>
+</li>
+</ul>
 </div>
 
 
@@ -10720,9 +10763,32 @@ Specifying at least one mapping will disable the creation of the global mapping 
 <p><code>method</code> - The HTTP method</p>
 </li>
 <li>
-<p><code>uri</code> - The URI of the request. If this argument is used then all other arguments will be ignored and only this will be used.</p>
+<p><code>uri</code> - The path of the request within the application. If this argument is used then all other arguments will be ignored and only this will be used.</p>
 </li>
 </ul>
+</div>
+<div class="paragraph">
+<p>The <code>uri</code> argument is matched against the same path that URL mappings use to select the controller: percent-encoded characters are decoded, matrix parameters (<code>;name=value</code>) are removed, and the context path is not included. When an application is deployed under the context path <code>/app</code>, a request for <code>/app/%61dmin;x=1/users</code> is matched as <code>/admin/users</code>, so the following interceptor applies to it:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="type">class</span> <span class="class">AdminInterceptor</span> {
+  AdminInterceptor() {
+    match(<span class="key">uri</span>: <span class="string"><span class="delimiter">'</span><span class="content">/admin/**</span><span class="delimiter">'</span></span>)
+    .excludes(<span class="key">uri</span>: <span class="string"><span class="delimiter">'</span><span class="content">/admin/health</span><span class="delimiter">'</span></span>)
+  }
+
+  <span class="type">boolean</span> before() {
+    ...
+  }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>This is the canonical form defined by RFC 3986 and the Jakarta Servlet specification: path parameters are removed from each segment before percent-decoding, so an encoded semicolon (<code>%3B</code>) is a literal character rather than a parameter delimiter, and the path is decoded exactly once.</p>
+</div>
+<div class="paragraph">
+<p>A pattern that starts with the context path, such as <code>match(uri: '/app/admin/**')</code>, is also accepted for backwards compatibility. Requests dispatched through <code>&lt;g:include&gt;</code> are matched against the included path, which is the path the include is dispatched to.</p>
 </div>
 
 
