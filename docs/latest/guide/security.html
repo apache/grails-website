@@ -2,7 +2,7 @@
                       "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
 <head>
-    <title>18 Security 8.0.1</title>
+    <title>18 Security 7.1.8</title>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <link rel="stylesheet" href="../css/main.css" type="text/css" media="screen, print" title="Style" charset="utf-8"/>
     <link rel="stylesheet" href="../css/pdf.css" type="text/css" media="print" title="PDF" charset="utf-8"/>
@@ -181,7 +181,7 @@ Companies deploy assistants like this [](https://kapa.ai) on docs via [website w
                 <div class="project">
                     <h1>18 Security</h1>
 
-                    <p><strong>Version:</strong> 8.0.1</p>
+                    <p><strong>Version:</strong> 7.1.8</p>
                 </div>
 
                 
@@ -235,7 +235,7 @@ Companies deploy assistants like this [](https://kapa.ai) on docs via [website w
 <h1 id="security">18 Security</h1>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/security.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/7.1.x/grails-doc/src/en/guide/security.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -269,191 +269,19 @@ Companies deploy assistants like this [](https://kapa.ai) on docs via [website w
 </ul>
 </div>
 </div>
-<div class="sect3">
-<h4 id="_http_security_headers">HTTP Security Headers</h4>
-<div class="paragraph">
-<p>Grails servlet web applications send a small set of browser hardening headers by default:</p>
-</div>
-<table class="tableblock frame-all grid-all stretch">
-<colgroup>
-<col style="width: 50%;">
-<col style="width: 50%;">
-</colgroup>
-<thead>
-<tr>
-<th class="tableblock halign-left valign-top">Header</th>
-<th class="tableblock halign-left valign-top">Default value</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>X-Content-Type-Options</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>nosniff</code></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>X-Frame-Options</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>SAMEORIGIN</code></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>Referrer-Policy</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>strict-origin-when-cross-origin</code></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>X-XSS-Protection</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>0</code></p></td>
-</tr>
-</tbody>
-</table>
-<div class="paragraph">
-<p>HSTS and Content Security Policy are not enabled by default because their correct values depend on deployment topology and application assets.</p>
-</div>
-<div class="paragraph">
-<p>The headers are written immediately before the response is committed, and only when nothing else has already set them.
-A controller, an interceptor, another servlet filter, or Spring Security&#8217;s own header writers can therefore set any of these headers and that value is what the browser receives; Grails only fills in the headers that are still missing.
-This also applies to responses committed by a redirect, an error page, a streamed body, or a body large enough to fill the container&#8217;s response buffer.
-If a response is <code>reset()</code> after the headers were written, for example by an error handler that starts over, the replacement response receives them again.</p>
-</div>
-<div class="paragraph">
-<p>The filter is registered at <code>GrailsFilters.FIRST</code>, ahead of every other Grails-registered filter, so it also covers responses that those filters serve themselves without continuing the chain, such as the static assets the asset-pipeline plugin streams.
-Filters ordered ahead of <code>GrailsFilters.FIRST</code> run outside it: Spring Boot&#8217;s forwarded-header filter (registered when <code>server.forward-headers-strategy</code> is <code>framework</code>), Spring Boot&#8217;s <code>ErrorPageFilter</code> in a WAR deployment, and any application filter you order below that value.
-The character-encoding filter Grails registers runs inside the Grails filter.
-A response a filter outside it serves itself, without continuing the chain, does not pass through the Grails filter and receives no default headers.</p>
-</div>
-<div class="sect4">
-<h5 id="_ordering_relative_to_spring_security">Ordering relative to Spring Security</h5>
-<div class="paragraph">
-<p>At Spring Boot&#8217;s default <code>spring.security.filter.order</code> the Spring Security filter chain runs inside the Grails filter, and its header writers run first at commit time, so whatever Spring Security is configured to send is what the browser receives.
-If you order the Spring Security chain ahead of <code>GrailsFilters.FIRST</code>, the Grails defaults are written before Spring Security&#8217;s writers run.
-All of Spring Security&#8217;s header writers except the <code>X-Frame-Options</code> writer leave a header alone once it is present, so in that arrangement they find the Grails value already in place and do not replace it.
-Disable the corresponding <code>grails.security.headers.&lt;header&gt;</code> to let Spring Security own that header, or leave the Spring Security chain at its default order.</p>
-</div>
-<div class="paragraph">
-<p>The same can happen at the default order for a large body written through the response writer in a multi-byte character encoding such as UTF-8.
-Grails measures the body in bytes, as the container&#8217;s response buffer is sized, while Spring Security measures writer output in characters, so once such a body fills the buffer Grails can write its defaults before Spring Security&#8217;s writers run.
-Disable the corresponding <code>grails.security.headers.&lt;header&gt;</code> if Spring Security must own a header on such responses.</p>
-</div>
-</div>
-<div class="sect4">
-<h5 id="_hsts_behind_a_reverse_proxy">HSTS behind a reverse proxy</h5>
-<div class="paragraph">
-<p>When HSTS is enabled, Grails sends <code>Strict-Transport-Security</code> only for requests the client made over HTTPS.
-Behind a TLS-terminating reverse proxy (the typical nginx or HAProxy topology) the connection between the proxy and the application is plain HTTP, so Grails also honors the scheme the proxy forwards in <code>X-Forwarded-Proto</code> or the RFC 7239 <code>Forwarded</code> header.
-If your proxy sets neither, configure the Spring Boot <code>server.forward-headers-strategy</code> property (<code>framework</code> or <code>native</code>) so the container itself sees the original scheme, or set HSTS at the proxy where TLS actually terminates.</p>
-</div>
-</div>
-<div class="sect4">
-<h5 id="_reverse_proxies_that_already_send_these_headers">Reverse proxies that already send these headers</h5>
-<div class="paragraph">
-<p>The application cannot see headers a reverse proxy adds to the response on its way to the client.
-If your edge proxy already sends one of these headers (for example nginx&#8217;s <code>add_header</code>, which <em>appends</em> to upstream headers rather than replacing them), the client receives the header twice.
-For the four default headers that is harmless or, at worst, stricter: <code>nosniff</code> twice is still <code>nosniff</code>, conflicting <code>X-Frame-Options</code> values make the browser block framing, <code>Referrer-Policy</code> resolves to the last valid token (the proxy&#8217;s, since it is appended after the application&#8217;s), and no current browser implements <code>X-XSS-Protection</code>.
-Duplicate <code>Content-Security-Policy</code> headers do matter, because browsers enforce the intersection of all the policies they receive, but CSP is never sent unless you configure it.</p>
-</div>
-<div class="paragraph">
-<p>If you would rather the application not send its defaults through a proxy that owns these headers, set <code>grails.security.headers.defaults</code> to <code>auto</code>.
-Grails then detects requests that arrived through a reverse proxy and, for those requests, sends only the headers you configured explicitly under <code>grails.security.headers.*</code>; the built-in default values are not applied.
-A request is treated as proxied when any of the following holds:</p>
-</div>
-<div class="ulist">
-<ul>
-<li>
-<p>it carries a <code>Forwarded</code>, <code>X-Forwarded-For</code>, <code>X-Forwarded-Proto</code>, <code>X-Forwarded-Host</code>, <code>Via</code>, or <code>X-Real-IP</code> request header;</p>
-</li>
-<li>
-<p><code>server.forward-headers-strategy</code> is set to <code>framework</code> or <code>native</code> (the forwarding filter or valve strips the forwarded request headers before Grails could see them, so the configuration itself is taken as the signal);</p>
-</li>
-<li>
-<p>Spring Boot detects that the application is running on a cloud platform such as Kubernetes or Cloud Foundry, where traffic normally enters through an ingress proxy.</p>
-</li>
-</ul>
-</div>
-<div class="paragraph">
-<p>The first time a proxied request is seen in <code>auto</code> mode, Grails logs a message at <code>INFO</code> level explaining that the defaults are being withheld.
-Setting either the <code>enabled</code> or the <code>value</code> key of a header marks it as explicitly configured, and <code>defaults</code> does not apply to explicitly configured headers.
-An explicitly configured header that is enabled and has a value is sent whether or not a proxy is detected, so setting <code>enabled: true</code> on its own sends the built-in value through a proxy as well; one set to <code>enabled: false</code> is never sent.
-<code>Content-Security-Policy</code> and <code>Strict-Transport-Security</code> are disabled by default, so setting their <code>value</code> alone sends nothing: set <code>enabled: true</code> as well.</p>
-</div>
-<div class="paragraph">
-<p>Note that most load balancers, ingress controllers and platform routers add <code>X-Forwarded-For</code> to every request without adding any security headers of their own, and every Kubernetes pod is detected as a cloud platform.
-In <code>auto</code> mode such deployments send none of the defaults, which is why <code>always</code> is the default; choose <code>auto</code> only when the proxy really does own these headers.</p>
-</div>
-<div class="paragraph">
-<p>The <code>grails.security.headers.defaults</code> setting accepts these values:</p>
-</div>
-<table class="tableblock frame-all grid-all stretch">
-<colgroup>
-<col style="width: 25%;">
-<col style="width: 75%;">
-</colgroup>
-<thead>
-<tr>
-<th class="tableblock halign-left valign-top">Value</th>
-<th class="tableblock halign-left valign-top">Behavior</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>always</code> (default)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Apply the default values on every response, including behind a reverse proxy.</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>auto</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Apply the default values unless the request came through a reverse proxy. Use this when the proxy already sends these headers.</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>never</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Never apply the default values; send only the headers you configured explicitly. Use this when the proxy owns the headers but detection cannot see it, for example because the proxy strips its own forwarding headers.</p></td>
-</tr>
-</tbody>
-</table>
-<div class="paragraph">
-<p>In <code>auto</code> mode a client can add a forwarding header to its own direct request and thereby suppress the defaults for that one response.
-This does not weaken the protection these headers provide, because an attacker does not control the request headers a victim&#8217;s browser sends.</p>
-</div>
-<div class="paragraph">
-<p>You can disable the whole filter, disable individual headers, or override values from <code>application.yml</code>:</p>
-</div>
-<div class="listingblock">
-<div class="title">grails-app/conf/application.yml</div>
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">grails</span>:
-    <span class="key">security</span>:
-        <span class="key">headers</span>:
-            <span class="key">enabled</span>: <span class="string"><span class="content">true</span></span>
-            <span class="key">defaults</span>: <span class="string"><span class="content">always</span></span>
-            <span class="key">frame-options</span>:
-                <span class="key">value</span>: <span class="string"><span class="content">DENY</span></span>
-            <span class="key">referrer-policy</span>:
-                <span class="key">value</span>: <span class="string"><span class="content">no-referrer-when-downgrade</span></span>
-            <span class="key">hsts</span>:
-                <span class="key">enabled</span>: <span class="string"><span class="content">true</span></span>
-                <span class="key">value</span>: <span class="string"><span class="content">max-age=31536000; includeSubDomains</span></span>
-            <span class="key">content-security-policy</span>:
-                <span class="key">enabled</span>: <span class="string"><span class="content">true</span></span>
-                <span class="key">value</span>: <span class="string"><span class="content">default-src 'self'</span></span></code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Set <code>grails.security.headers.&lt;header&gt;.enabled</code> to <code>false</code> to omit a single header.
-For example, <code>grails.security.headers.xss-protection.enabled: false</code> omits <code>X-XSS-Protection</code>.
-A header that is enabled but has a blank <code>value</code> is not sent; Grails logs a warning naming the property the first time that happens, since it usually means <code>content-security-policy.enabled</code> was set without a policy.
-If an application, another filter, or Spring Security has already set one of these headers on the response by the time it commits, Grails leaves that value unchanged.</p>
-</div>
-</div>
-</div>
 
 <a name="14.1 Securing Against Attacks"><!-- Legacy link --></a>
 <h2 id="securingAgainstAttacks">18.1 Securing Against Attacks</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/security/securingAgainstAttacks.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/7.1.x/grails-doc/src/en/guide/security/securingAgainstAttacks.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
 
 
 <div class="sect3">
-<h4 id="sqlInjection">SQL injection</h4>
+<h4 id="_sql_injection">SQL injection</h4>
 <div class="paragraph">
 <p>Hibernate, which is the technology underlying GORM domain classes, automatically escapes data when committing to database so this is not an issue. However it is still possible to write bad dynamic HQL code that uses unchecked request parameters. For example doing the following is vulnerable to HQL injection attacks:</p>
 </div>
@@ -494,193 +322,6 @@ If an application, another filter, or Spring Security has already set one of the
     <span class="keyword">def</span> books = <span class="predefined-type">Book</span>.find(<span class="string"><span class="delimiter">&quot;</span><span class="content">from Book as b where b.title = :title</span><span class="delimiter">&quot;</span></span>,
                           [<span class="key">title</span>: params.title])
 }</code></pre>
-</div>
-</div>
-<div class="sect4">
-<h5 id="_compile_time_detection_of_flattened_gstring_queries">Compile-time detection of flattened GString queries</h5>
-<div class="paragraph">
-<p>Passing a <code>GString</code> <strong>directly</strong> to a GORM query method such as <code>find</code>, <code>findAll</code>, <code>executeQuery</code>, or <code>executeUpdate</code> is safe: GORM converts each interpolated value into a bound query parameter rather than embedding it as text. The risk is a subtler pattern that looks harmless:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">def</span> <span class="function">vulnerable</span>() {
-    <span class="predefined-type">String</span> query = <span class="string"><span class="delimiter">&quot;</span><span class="content">from Book as b where b.title = </span><span class="inline"><span class="inline-delimiter">${</span>params.title<span class="inline-delimiter">}</span></span><span class="delimiter">&quot;</span></span>  <i class="conum" data-value="1"></i><b>(1)</b>
-    <span class="keyword">def</span> books = <span class="predefined-type">Book</span>.executeQuery(query)                              <i class="conum" data-value="2"></i><b>(2)</b>
-}</code></pre>
-</div>
-</div>
-<div class="colist arabic">
-<table>
-<tr>
-<td><i class="conum" data-value="1"></i><b>1</b></td>
-<td>Groovy coerces the <code>GString</code> to a plain <code>String</code> right here, because <code>query</code> is declared as <code>String</code>.</td>
-</tr>
-<tr>
-<td><i class="conum" data-value="2"></i><b>2</b></td>
-<td>By the time <code>executeQuery</code> receives it, it is an ordinary <code>String</code> with no trace of ever having been a <code>GString</code> — the interpolated value is now raw, unescaped text, and this call is genuinely vulnerable to HQL injection.</td>
-</tr>
-</table>
-</div>
-<div class="paragraph">
-<p>This is dangerous precisely because it can&#8217;t be caught at runtime: once a <code>GString</code> is flattened to a <code>String</code>, there is nothing left to distinguish it from HQL text that was always safe. Grails detects this pattern at <strong>compile time</strong> instead, and fails the build with an error identifying the call site. To fix it, keep the value as a <code>GString</code> (recommended) or pass named/positional parameters explicitly, as shown above. Both fixes apply when the interpolated expressions are <strong>values</strong>; query text assembled from HQL fragments is a different case, covered in <a href="#queryTextFragments">Building query text from fragments</a> below.</p>
-</div>
-<div class="paragraph">
-<p>If a flagged call site has been reviewed and is genuinely safe, suppress the check on the declaration of the variable that holds the query text, or on the enclosing method:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">def</span> <span class="function">reviewedAndSafe</span>() {
-    <span class="annotation">@SuppressWarnings</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">GormUnsafeQueryString</span><span class="delimiter">&quot;</span></span>)
-    <span class="predefined-type">String</span> query = <span class="string"><span class="delimiter">&quot;</span><span class="content">from Book as b where b.title = </span><span class="inline"><span class="inline-delimiter">${</span>params.title<span class="inline-delimiter">}</span></span><span class="delimiter">&quot;</span></span>  <i class="conum" data-value="1"></i><b>(1)</b>
-    <span class="keyword">def</span> books = <span class="predefined-type">Book</span>.executeQuery(query)
-}
-
-<span class="annotation">@SuppressWarnings</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">GormUnsafeQueryString</span><span class="delimiter">&quot;</span></span>)                            <i class="conum" data-value="2"></i><b>(2)</b>
-<span class="keyword">def</span> <span class="function">reviewedAndSafeToo</span>() {
-    <span class="predefined-type">String</span> query = <span class="string"><span class="delimiter">&quot;</span><span class="content">from Book as b where b.title = </span><span class="inline"><span class="inline-delimiter">${</span>params.title<span class="inline-delimiter">}</span></span><span class="delimiter">&quot;</span></span>
-    <span class="keyword">def</span> books = <span class="predefined-type">Book</span>.executeQuery(query)
-}</code></pre>
-</div>
-</div>
-<div class="colist arabic">
-<table>
-<tr>
-<td><i class="conum" data-value="1"></i><b>1</b></td>
-<td>The declaration-level form marks this one variable (or, on a field declaration, that field) as reviewed for the rest of the method, whatever it is later assigned, and leaves every other variable checked. Prefer it.</td>
-</tr>
-<tr>
-<td><i class="conum" data-value="2"></i><b>2</b></td>
-<td>The method-level form silences the check for every query in the method, including those in closures and anonymous inner classes inside it.</td>
-</tr>
-</table>
-</div>
-<div class="paragraph">
-<p>This check runs automatically against every Grails application that has <code>grails-datamapping-core</code> on its compile classpath — no configuration is required, and it covers every GORM implementation whose query methods follow this convention (Hibernate and Neo4j today). It checks query methods called on a domain class, and those called on <code>this</code>, or with no receiver, anywhere inside a domain class, including the classes nested in it, since Groovy passes those calls on to the domain class.</p>
-</div>
-<div class="paragraph">
-<p>Because the check is intraprocedural, it cannot follow every possible way query text can be assembled. If a build hits a false positive with no reasonable per-call-site fix, disable the check for the whole compilation unit by setting the <code>protectSqlInjectionAttacks</code> system property to <code>false</code> (it defaults to <code>true</code>), for example via <code>gradle.properties</code>:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="properties">systemProp.protectSqlInjectionAttacks=false</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>This is a global kill switch of last resort, not a substitute for <code>@SuppressWarnings("GormUnsafeQueryString")</code> on the specific declaration or method that needs it.</p>
-</div>
-</div>
-<div class="sect4">
-<h5 id="queryTextFragments">Building query text from fragments</h5>
-<div class="paragraph">
-<p>A <code>GString</code> is the right tool for <strong>values</strong>, not for query text. GORM turns every interpolation into a bound parameter, so interpolating an HQL fragment into a <code>GString</code> that is passed directly to a query method produces a broken query rather than an unsafe one:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy"><span class="predefined-type">String</span> restriction = <span class="string"><span class="delimiter">&quot;</span><span class="content"> and b.title = :title</span><span class="delimiter">&quot;</span></span>
-<span class="predefined-type">Book</span>.executeQuery(<span class="string"><span class="delimiter">&quot;</span><span class="content">from Book b where 1 = 1 </span><span class="inline"><span class="inline-delimiter">${</span>restriction<span class="inline-delimiter">}</span></span><span class="delimiter">&quot;</span></span>, [<span class="key">title</span>: params.title])
-<span class="comment">// runs as:  from Book b where 1 = 1 :p0   -- the fragment is bound as a value</span></code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>The check tells query text and values apart. An interpolation that is <strong>constant text</strong> cannot carry user input, so it is not flagged even when the <code>GString</code> is coerced to a <code>String</code>. Constant text is a string literal, a <code>static final</code> field initialized from constant text, a ternary, Elvis or <code>switch</code> expression choosing between constant text, a <code>+</code> concatenation or <code>GString</code> made only of constant text, and a local variable that only ever held constant text on every path leading to the query, whichever <code>if</code>/<code>else</code>, <code>switch</code>, <code>try</code>/<code>catch</code> or loop those paths run through. A closure, or a method of an anonymous inner class, can run at any point after it is defined, and an assignment inside another expression — a ternary or Elvis branch, an <code>&amp;&amp;</code> or <code>||</code> operand, a method argument or a loop condition — or a multiple assignment may or may not run. So a local declared outside a closure or an anonymous inner class that its code reads or assigns, and a local assigned in one of those ways, is judged by every assignment to it in the method: it counts as constant text only if every assignment is constant text, and as a flattened query if any assignment flattens a <code>GString</code> into it. This is what lets restrictions be chosen at runtime while the values stay bound:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">def</span> <span class="function">search</span>() {
-    <span class="predefined-type">Map</span> queryParams = [:]
-    <span class="predefined-type">String</span> restriction = <span class="string"><span class="delimiter">&quot;</span><span class="delimiter">&quot;</span></span>
-    <span class="keyword">if</span> (params.title) {
-        restriction = <span class="string"><span class="delimiter">&quot;</span><span class="content"> and b.title = :title</span><span class="delimiter">&quot;</span></span>                <i class="conum" data-value="1"></i><b>(1)</b>
-        queryParams.title = params.title                     <i class="conum" data-value="2"></i><b>(2)</b>
-    }
-    <span class="predefined-type">String</span> query = <span class="string"><span class="delimiter">&quot;</span><span class="content">from Book b where 1 = 1 </span><span class="inline"><span class="inline-delimiter">${</span>restriction<span class="inline-delimiter">}</span></span><span class="delimiter">&quot;</span></span>  <i class="conum" data-value="3"></i><b>(3)</b>
-    <span class="predefined-type">Book</span>.executeQuery(query, queryParams)
-}</code></pre>
-</div>
-</div>
-<div class="colist arabic">
-<table>
-<tr>
-<td><i class="conum" data-value="1"></i><b>1</b></td>
-<td>Constant text chosen at runtime. Assigning <code>restriction</code> from a request parameter, a method call, or any other non-constant expression on <strong>any</strong> path would make the interpolation a build error again.</td>
-</tr>
-<tr>
-<td><i class="conum" data-value="2"></i><b>2</b></td>
-<td>The value is bound through the parameter map, never interpolated.</td>
-</tr>
-<tr>
-<td><i class="conum" data-value="3"></i><b>3</b></td>
-<td>Allowed: every interpolation is constant text.</td>
-</tr>
-</table>
-</div>
-<div class="paragraph">
-<p>Appending with <code>+=</code> is tracked the same way, so the more common idiom compiles without errors or warnings too:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy"><span class="predefined-type">String</span> query = <span class="string"><span class="delimiter">&quot;</span><span class="content">from Book b where 1 = 1</span><span class="delimiter">&quot;</span></span>
-<span class="keyword">if</span> (params.title) {
-    query += <span class="string"><span class="delimiter">&quot;</span><span class="content"> and b.title = :title</span><span class="delimiter">&quot;</span></span>
-    queryParams.title = params.title
-}
-<span class="predefined-type">Book</span>.executeQuery(query, queryParams)</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>The check cannot follow query text assembled in other ways — fragments collected in a <code>List</code> and joined, built with a <code>StringBuilder</code>, or returned from a helper method — so it treats that text as data. Interpolated into a <code>GString</code> that is coerced to a <code>String</code>, it is the build-breaking error; concatenated with <code>+</code>, it is the lower-confidence warning described below. Assigned on its own and passed straight to a query method, it is not reported at all, so review such code by hand. After review, suppress a reported call site on the declaration of the variable that holds the trusted text rather than on the whole method. The annotation may go on the assembled query or on the fragment it is built from; an annotated variable is treated as constant text wherever it is interpolated or concatenated:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">def</span> <span class="function">search</span>() {
-    <span class="annotation">@SuppressWarnings</span>(<span class="string"><span class="delimiter">&quot;</span><span class="content">GormUnsafeQueryString</span><span class="delimiter">&quot;</span></span>)
-    <span class="predefined-type">String</span> restriction = restrictionsFor(params)                 <span class="comment">// reviewed: trusted query text</span>
-    <span class="predefined-type">String</span> query = <span class="string"><span class="delimiter">&quot;</span><span class="content">from Book b where 1 = 1 </span><span class="inline"><span class="inline-delimiter">${</span>restriction<span class="inline-delimiter">}</span></span><span class="delimiter">&quot;</span></span>      <span class="comment">// no longer flagged</span>
-    <span class="predefined-type">Book</span>.executeQuery(query, queryParams)
-}</code></pre>
-</div>
-</div>
-</div>
-<div class="sect4">
-<h5 id="_compile_time_warnings_for_lower_confidence_patterns">Compile-time warnings for lower-confidence patterns</h5>
-<div class="paragraph">
-<p>Two related patterns are detected by the same check but reported as compile-time <strong>warnings</strong> rather than build failures, because the detection is less certain than the local-variable case above:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy"><span class="type">class</span> <span class="class">Book</span> {
-    <span class="predefined-type">String</span> title
-    <span class="predefined-type">String</span> cachedQuery = <span class="string"><span class="delimiter">&quot;</span><span class="content">from Book where title = </span><span class="inline"><span class="inline-delimiter">${</span>title<span class="inline-delimiter">}</span></span><span class="delimiter">&quot;</span></span>  <i class="conum" data-value="1"></i><b>(1)</b>
-
-    <span class="keyword">def</span> <span class="function">loadCached</span>() {
-        executeQuery(<span class="local-variable">this</span>.cachedQuery)                         <i class="conum" data-value="2"></i><b>(2)</b>
-    }
-
-    <span class="keyword">def</span> <span class="function">vulnerable</span>(<span class="predefined-type">String</span> title) {
-        <span class="predefined-type">String</span> query = <span class="string"><span class="delimiter">&quot;</span><span class="content">from Book where title = </span><span class="delimiter">&quot;</span></span> + title      <i class="conum" data-value="3"></i><b>(3)</b>
-        executeQuery(query)
-    }
-}</code></pre>
-</div>
-</div>
-<div class="colist arabic">
-<table>
-<tr>
-<td><i class="conum" data-value="1"></i><b>1</b></td>
-<td>A field initialized from an interpolated <code>GString</code> — unlike a local variable, a field can be reassigned from a constructor, another method, or a subclass that this check never sees, so this is flagged rather than failed.</td>
-</tr>
-<tr>
-<td><i class="conum" data-value="2"></i><b>2</b></td>
-<td>Reading that field later through <code>this.cachedQuery</code> in a query call.</td>
-</tr>
-<tr>
-<td><i class="conum" data-value="3"></i><b>3</b></td>
-<td>Query text built with <code>+</code> from a non-constant value and no <code>GString</code> involved at all. This is a real injection shape, but string concatenation is common enough for benign, non-query purposes that a hard build failure would be too blunt an instrument. Concatenating only constant text, as defined above, is not flagged at all.</td>
-</tr>
-</table>
-</div>
-<div class="paragraph">
-<p>Both warnings identify the call site and suppress the same way as the error above, with <code>@SuppressWarnings("GormUnsafeQueryString")</code> on the declaration or on the enclosing method. Concatenating a <code>GString</code> with additional text (e.g. <code>"&#8230;&#8203;${title}&#8230;&#8203;" + " order by title"</code>), or appending to a <code>GString</code> or to an already-flattened <code>String</code> with <code>` or `=</code>, is <strong>not</strong> one of these warnings — Groovy&#8217;s <code>GString.plus</code> returns a plain <code>String</code>, so this flattens the interpolation immediately and is reported as the build-breaking error instead.</p>
 </div>
 </div>
 </div>
@@ -753,7 +394,7 @@ If an application, another filter, or Spring Security has already set one of the
 <h2 id="xssPrevention">18.2 Cross Site Scripting (XSS) Prevention</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/security/xssPrevention.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/7.1.x/grails-doc/src/en/guide/security/xssPrevention.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -847,6 +488,7 @@ Although Grails plays it safe by default, that is no guarantee that your applica
     <span class="key">views</span>:
         <span class="key">gsp</span>:
             <span class="key">encoding</span>: UTF-<span class="integer">8</span>
+            <span class="key">htmlcodec</span>: xml <span class="error">#</span> use xml escaping instead of HTML4 escaping
             <span class="key">codecs</span>:
                 <span class="key">expression</span>: html <span class="error">#</span> escapes values inside <span class="error">$</span>{}
                 <span class="key">scriptlets</span>: html <span class="error">#</span> escapes output from scriptlets <span class="keyword">in</span> GSPs
@@ -1031,7 +673,7 @@ Although Grails plays it safe by default, that is no guarantee that your applica
 <h2 id="codecs">18.3 Encoding and Decoding Objects</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/security/codecs.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/7.1.x/grails-doc/src/en/guide/security/codecs.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -1111,15 +753,27 @@ Although Grails plays it safe by default, that is no guarantee that your applica
 <pre class="CodeRay highlight"><code data-lang="groovy">&lt;input name=<span class="string"><span class="delimiter">&quot;</span><span class="content">comment.message</span><span class="delimiter">&quot;</span></span> value=<span class="string"><span class="delimiter">&quot;</span><span class="inline"><span class="inline-delimiter">${</span>comment.message.encodeAsHTML()<span class="inline-delimiter">}</span></span><span class="delimiter">&quot;</span></span>/&gt;</code></pre>
 </div>
 </div>
-<div class="paragraph">
-<p>HTMLCodec escapes <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code>, <code>"</code> and <code>'</code>, so values are safe in both double- and single-quoted attribute values. It also escapes <code>@</code>, the backslash, the backtick, the non breaking space (U+00A0), the line separator (U+2028) and the paragraph separator (U+2029), and drops control characters other than tab, line feed and carriage return. Other characters, such as non-ASCII letters, are written as they are, so the page must be served in a character set that can represent them. GSP pages use UTF-8 by default (<code>grails.views.gsp.encoding</code>).</p>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+Note that the HTML encoding does not re-encode apostrophe/single quote so you must use double quotes on attribute values to avoid text with apostrophes affecting your page.
+</td>
+</tr>
+</table>
 </div>
 <div class="paragraph">
-<p>Before Grails 8, HTMLCodec defaulted to HTML4 style escaping (the HTMLCodec implementation in Grails versions before 2.3.0), which converts non-ASCII characters to named entities such as <code>&eacute;</code> and leaves <code>@</code>, the backslash, the backtick and the line and paragraph separators unescaped. To keep using it, for example in an application that serves pages in a character set such as ISO-8859-1 and relies on the entities for characters outside it, set this config property in <code>application.groovy</code>:</p>
+<p>HTMLCodec defaults to HTML4 style escaping (legacy HTMLCodec implementation in Grails versions before 2.3.0) which escapes non-ascii characters.</p>
+</div>
+<div class="paragraph">
+<p>You can use plain XML escaping instead of HTML4 escaping by setting this config property in <code>application.groovy</code>:</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy">grails.views.gsp.htmlcodec = <span class="string"><span class="delimiter">'</span><span class="content">html4</span><span class="delimiter">'</span></span></code></pre>
+<pre class="CodeRay highlight"><code data-lang="groovy">grails.views.gsp.htmlcodec = <span class="string"><span class="delimiter">'</span><span class="content">xml</span><span class="delimiter">'</span></span></code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -1130,11 +784,8 @@ Although Grails plays it safe by default, that is no guarantee that your applica
 <pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">grails</span>:
     <span class="key">views</span>:
         <span class="key">gsp</span>:
-            <span class="key">htmlcodec</span>: <span class="string"><span class="content">html4</span></span></code></pre>
+            <span class="key">htmlcodec</span>: <span class="string"><span class="content">'xml'</span></span></code></pre>
 </div>
-</div>
-<div class="paragraph">
-<p>The value <code>html</code> also selects HTML4 style escaping. Any other value, such as <code>xml</code>, which applications generated by earlier Grails versions set, selects the default escaping. Use <code>encodeAsHTML4()</code> to apply HTML4 style escaping to a single value.</p>
 </div>
 <div class="paragraph">
 <p><strong>XMLCodec</strong></p>
@@ -1176,9 +827,6 @@ Repeat last search
 </div>
 </div>
 <div class="paragraph">
-<p>String values can be encoded with a specific source character set by passing a <code>java.nio.charset.Charset</code> to <code>encodeAsBase64</code>. The Base64 text itself is returned as UTF-8/ASCII-compatible text. <code>decodeBase64</code> takes no character set, because Base64 text is always ASCII; it returns the decoded bytes for the caller to interpret.</p>
-</div>
-<div class="paragraph">
 <p><strong>JavaScriptCodec</strong></p>
 </div>
 <div class="paragraph">
@@ -1200,9 +848,6 @@ Repeat last search
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy">Selected <span class="key">colour</span>: <span class="error">#</span><span class="error">$</span>{[<span class="integer">255</span>,<span class="integer">127</span>,<span class="integer">255</span>].encodeAsHex()}</code></pre>
 </div>
-</div>
-<div class="paragraph">
-<p><code>decodeHex</code> decodes an empty string to an empty byte array. For any other value that is false by Groovy truth, such as <code>null</code>, <code>0</code> or an empty collection, it returns <code>null</code>.</p>
 </div>
 <div class="paragraph">
 <p><strong>MD5Codec</strong></p>
@@ -1270,9 +915,6 @@ Repeat last search
 <pre class="CodeRay highlight"><code data-lang="groovy"><span class="type">byte</span><span class="type">[]</span> passwordHash = params.password.encodeAsSHA256Bytes()</code></pre>
 </div>
 </div>
-<div class="paragraph">
-<p>The hexadecimal digest codecs (<code>encodeAsMD5</code>, <code>encodeAsSHA1</code> and <code>encodeAsSHA256</code>) compute their byte digest directly rather than calling the matching <code>Bytes</code> codec through the metaclass. Replacing <code>encodeAsMD5Bytes</code>, <code>encodeAsSHA1Bytes</code> or <code>encodeAsSHA256Bytes</code> at runtime therefore no longer changes what the hexadecimal codecs return.</p>
-</div>
 </div>
 <div class="sect3">
 <h4 id="_custom_codecs">Custom Codecs</h4>
@@ -1302,7 +944,7 @@ Repeat last search
 <h2 id="authentication">18.4 Authentication</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/security/authentication.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/7.1.x/grails-doc/src/en/guide/security/authentication.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -1376,7 +1018,7 @@ Repeat last search
 <h2 id="securityPlugins">18.5 Security Plugins</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/security/securityPlugins.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/7.1.x/grails-doc/src/en/guide/security/securityPlugins.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -1390,7 +1032,7 @@ Repeat last search
 <h2 id="springSecurity">18.5.1 Spring Security</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/7.1.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -1400,7 +1042,7 @@ Repeat last search
 <p>The Spring Security plugins are built on the <a href="https://spring.io/projects/spring-security">Spring Security</a> project which provides a flexible, extensible framework for building all sorts of authentication and authorization schemes. The plugins are modular so you can install just the functionality that you need for your application. The Spring Security plugins are the official security plugins for Grails and are actively maintained and supported.</p>
 </div>
 <div class="paragraph">
-<p>The <strong>Core</strong> plugin supports form-based authentication, encrypted/salted passwords, HTTP Basic authentication, etc. and secondary dependent plugins provide alternate functionality such as ACL support, single sign-on with Apereo CAS, LDAP authentication, OAuth2 client support, REST token authentication, and a plugin providing user interface extensions and security workflows.</p>
+<p>The <strong>Core</strong> plugin supports form-based authentication, encrypted/salted passwords, HTTP Basic authentication, etc. and secondary dependent plugins provide alternate functionality such as ACL support, single sign-on with Jasig CAS, LDAP authentication, OAuth2 client support, REST token authentication, and a plugin providing user interface extensions and security workflows.</p>
 </div>
 <div class="paragraph">
 <p>The reference documentation for each plugin is included in the following sections:</p>
@@ -1414,7 +1056,7 @@ Repeat last search
 <p><a href="#springSecurityAcl">ACL Plugin</a> &#8212; domain-instance-level access control lists.</p>
 </li>
 <li>
-<p><a href="#springSecurityCas">CAS Plugin</a> &#8212; single sign-on with Apereo CAS.</p>
+<p><a href="#springSecurityCas">CAS Plugin</a> &#8212; single sign-on with Apereo (Jasig) CAS.</p>
 </li>
 <li>
 <p><a href="#springSecurityLdap">LDAP Plugin</a> &#8212; authentication against an LDAP server.</p>
@@ -1447,7 +1089,7 @@ These plugins were previously developed and released independently from the <a h
 <h2 id="springSecurityCore">18.5.1.1 Core Plugin</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityCore.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/7.1.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityCore.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -1518,7 +1160,7 @@ These plugins were previously developed and released independently from the <a h
 </div>
 </li>
 <li>
-<p>The Spring Security Core Plugin 8.0.1 is now installed and integrated into your Grails project.</p>
+<p>The Spring Security Core Plugin 7.1.8 is now installed and integrated into your Grails project.</p>
 </li>
 <li>
 <p>You can start using the plugin&#8217;s features and commands in your application.</p>
@@ -1537,81 +1179,10 @@ These plugins were previously developed and released independently from the <a h
 <div class="sect4">
 <h5 id="_spring_boot_auto_configuration">Spring Boot Auto-Configuration</h5>
 <div class="paragraph">
-<p>The plugin automatically excludes Spring Boot&#8217;s servlet security auto-configuration classes (such as <code>SecurityAutoConfiguration</code>, <code>SecurityFilterAutoConfiguration</code>, <code>UserDetailsServiceAutoConfiguration</code>, the OAuth2 client/resource-server/authorization-server starters, and the SAML2 relying-party starter) that conflict with the plugin&#8217;s own security setup. This means you do not need to manually add <code>spring.autoconfigure.exclude</code> entries to your <code>application.yml</code>.</p>
-</div>
-<div class="admonitionblock important">
-<table>
-<tr>
-<td class="icon">
-<i class="fa icon-important" title="Important"></i>
-</td>
-<td class="content">
-While the plugin is active, <code>grails.plugin.springsecurity.<strong></code> is the authoritative configuration namespace for security. Spring Boot&#8217;s <code>spring.security.</strong></code> properties are not merged into the plugin configuration. Use the plugin&#8217;s keys to configure security; do not mix them with Boot&#8217;s <code>spring.security.*</code> keys.
-</td>
-</tr>
-</table>
-</div>
-<div class="sect5">
-<h6 id="_coexistence_with_the_component_based_spring_security_configuration_model">Coexistence with the component-based Spring Security configuration model</h6>
-<div class="paragraph">
-<p>Spring Security 5.7 deprecated and Spring Security 6 removed <code>WebSecurityConfigurerAdapter</code>, replacing it with a component-based configuration model that registers individual <code>@Bean</code> components (see <a href="https://spring.io/blog/2022/02/21/spring-security-without-the-websecurityconfigureradapter">Spring Security without the WebSecurityConfigurerAdapter</a>). This plugin pre-dates that model and provides equivalent functionality through the <code>grails.plugin.springsecurity.<strong></code> configuration namespace, but it now *blends</strong> the most common component-based patterns automatically. You can configure security from either side (or both) and the effective configuration is the union of both sources.</p>
-</div>
-<table class="tableblock frame-all grid-all stretch">
-<colgroup>
-<col style="width: 33.3333%;">
-<col style="width: 33.3333%;">
-<col style="width: 33.3334%;">
-</colgroup>
-<thead>
-<tr>
-<th class="tableblock halign-left valign-top">Spring component-based pattern</th>
-<th class="tableblock halign-left valign-top">Blending behaviour with this plugin active</th>
-<th class="tableblock halign-left valign-top">Disable via</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>@Bean SecurityFilterChain</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Auto-merged</strong> into the plugin&#8217;s <code>FilterChainProxy</code>; user chains are prepended (higher precedence) so their typically more-specific request matchers win against the plugin&#8217;s catch-all chain.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>grails.plugin.springsecurity.componentBased.autoMergeSecurityFilterChain: false</code></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>@Bean AuthenticationProvider</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Auto-merged</strong> into the plugin&#8217;s <code>authenticationManager</code> (<code>ProviderManager</code>); user providers are appended so the plugin&#8217;s primary GORM-backed provider runs first; providers already declared via <code>providerNames</code> are not re-added.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>grails.plugin.springsecurity.componentBased.autoMergeAuthenticationProviders: false</code></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>@Bean InMemoryUserDetailsManager</code> / <code>JdbcUserDetailsManager</code> (or any extra <code>UserDetailsService</code>)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">For each additional <code>UserDetailsService</code> bean, a new <code>DaoAuthenticationProvider</code> is created and <strong>appended</strong> to the plugin&#8217;s <code>authenticationManager</code> providers list. The plugin&#8217;s primary GORM-backed provider runs first; if it does not authenticate the user, each additional provider is tried in turn. (Spring Security 7 made <code>DaoAuthenticationProvider.userDetailsService</code> final, so we add new providers instead of mutating the existing one.)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>grails.plugin.springsecurity.componentBased.autoChainUserDetailsServices: false</code></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>spring.security.user.name</code> / <code>spring.security.user.password</code> / <code>spring.security.user.roles</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">If <code>spring.security.user.name</code> is set, an <code>InMemoryUserDetailsManager</code> is created from those properties (mimicking what Spring Boot&#8217;s <code>UserDetailsServiceAutoConfiguration</code> would have done), wrapped in a <code>DaoAuthenticationProvider</code>, and added to the plugin&#8217;s authenticationManager.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>grails.plugin.springsecurity.componentBased.bridgeSpringSecurityUserProperties: false</code></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>@Bean WebSecurityCustomizer</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Still a no-op. The plugin does not use Spring&#8217;s <code>WebSecurity</code> builder. To exclude URLs from security checks, use <code>grails.plugin.springsecurity.staticRules</code> with <code>permitAll</code>, or <code>grails.plugin.springsecurity.ipRestrictions</code>.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">n/a</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>@Bean AuthenticationManager</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Conflicts with the plugin&#8217;s <code>authenticationManager</code> (<code>ProviderManager</code>) bean by name. Use <code>@Bean AuthenticationProvider</code> (auto-merged - see above) or <code>grails.plugin.springsecurity.providerNames</code> instead.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">n/a</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock">LDAP factory beans (<code>EmbeddedLdapServerContextSourceFactoryBean</code>, <code>LdapBindAuthenticationManagerFactory</code>, <code>LdapPasswordComparisonAuthenticationManagerFactory</code>)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Coexist but are not wired into the plugin&#8217;s authentication providers.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Use the <code>grails-spring-security-ldap</code> plugin and the <code>grails.plugin.springsecurity.ldap.*</code> configuration.</p></td>
-</tr>
-</tbody>
-</table>
-<div class="paragraph">
-<p>To delegate the entire servlet security stack to Spring Boot&#8217;s component-based model (and stop using the plugin&#8217;s <code>grails.plugin.springsecurity.*</code> configuration), disable the excluder via the property below.</p>
+<p>The plugin automatically excludes Spring Boot security auto-configuration classes (such as <code>SecurityAutoConfiguration</code>, <code>SecurityFilterAutoConfiguration</code>, and <code>UserDetailsServiceAutoConfiguration</code>) that conflict with the plugin&#8217;s own security setup. This means you do not need to manually add <code>spring.autoconfigure.exclude</code> entries to your <code>application.yml</code>.</p>
 </div>
 <div class="paragraph">
-<p>If you need to disable this automatic exclusion - for example, to delegate the entire servlet security stack to Spring Boot instead of the plugin - set the following property in <code>application.yml</code>:</p>
+<p>If you need to disable this automatic exclusion - for example, to use Spring Boot&#8217;s security auto-configuration directly alongside the plugin - set the following property in <code>application.yml</code>:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -1619,19 +1190,6 @@ While the plugin is active, <code>grails.plugin.springsecurity.<strong></code> i
   <span class="key">plugin</span>:
     <span class="key">springsecurity</span>:
       <span class="key">excludeSpringSecurityAutoConfiguration</span>: <span class="string"><span class="content">false</span></span></code></pre>
-</div>
-</div>
-<div class="admonitionblock warning">
-<table>
-<tr>
-<td class="icon">
-<i class="fa icon-warning" title="Warning"></i>
-</td>
-<td class="content">
-Disabling the exclusion is intentionally a footgun. The plugin can no longer guarantee that its filter chain is the only servlet security stack in the application context, and a startup <code>WARN</code> will be logged.
-</td>
-</tr>
-</table>
 </div>
 </div>
 </div>
@@ -3384,7 +2942,7 @@ springSecurityService.clearCachedRequestmaps()</code></pre>
 <div class="sect3">
 <h4 id="core-expressions">Using Expressions to Create Descriptive, Fine-Grained Rules</h4>
 <div class="paragraph">
-<p>Spring Security uses the <a href="https://docs.spring.io/spring-framework/reference/7.0.11/expressions.html">Spring Expression Language (SpEL)</a>, which allows you to declare the rules for guarding URLs more descriptively than does the traditional approach, and also allows much more fine-grained rules. Where you traditionally would specify a list of role names and/or special tokens (for example, <code>IS_AUTHENTICATED_FULLY</code>), with <a href="https://https://docs.spring.io/spring-security/reference/current/#el-access">Spring Security&#8217;s expression support</a>, you can instead use the embedded scripting language to define simple or complex access rules.</p>
+<p>Spring Security uses the <a href="https://docs.spring.io/spring-framework/reference/6.2.19/expressions.html">Spring Expression Language (SpEL)</a>, which allows you to declare the rules for guarding URLs more descriptively than does the traditional approach, and also allows much more fine-grained rules. Where you traditionally would specify a list of role names and/or special tokens (for example, <code>IS_AUTHENTICATED_FULLY</code>), with <a href="https://https://docs.spring.io/spring-security/reference/current/#el-access">Spring Security&#8217;s expression support</a>, you can instead use the embedded scripting language to define simple or complex access rules.</p>
 </div>
 <div class="paragraph">
 <p>You can use expressions with any of the previously described approaches to securing application URLs. For example, consider this annotated controller:</p>
@@ -4339,7 +3897,7 @@ You're not a user
 <div class="sect4">
 <h5 id="_authenticationeventpublisher">AuthenticationEventPublisher</h5>
 <div class="paragraph">
-<p>Spring Security publishes events using an <a href="https://docs.spring.io/spring-security/site/docs/current/api/org/springframework/security/authentication/AuthenticationEventPublisher.html">AuthenticationEventPublisher</a> which in turn fire events using the <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/context/ApplicationEventPublisher.html">ApplicationEventPublisher</a>. By default no events are fired since the <code>AuthenticationEventPublisher</code> instance registered is a <code>grails.plugin.springsecurity.authentication.NullAuthenticationEventPublisher</code>. But you can enable event publishing by setting <code>grails.plugin.springsecurity.useSecurityEventListener = true</code> in <code>grails-app/conf/application.groovy</code>.</p>
+<p>Spring Security publishes events using an <a href="https://docs.spring.io/spring-security/site/docs/current/api/org/springframework/security/authentication/AuthenticationEventPublisher.html">AuthenticationEventPublisher</a> which in turn fire events using the <a href="https://docs.spring.io/spring-framework/docs/6.2.19/javadoc-api/org/springframework/context/ApplicationEventPublisher.html">ApplicationEventPublisher</a>. By default no events are fired since the <code>AuthenticationEventPublisher</code> instance registered is a <code>grails.plugin.springsecurity.authentication.NullAuthenticationEventPublisher</code>. But you can enable event publishing by setting <code>grails.plugin.springsecurity.useSecurityEventListener = true</code> in <code>grails-app/conf/application.groovy</code>.</p>
 </div>
 <div class="paragraph">
 <p>You can use the <code>useSecurityEventListener</code> setting to temporarily disable and enable the callbacks, or enable them per-environment.</p>
@@ -6306,7 +5864,7 @@ grails.plugin.springsecurity.failureHandler.exceptionMappings = [
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">fii.observeOncePerRequest</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">If <code>true</code>, a request is authorized once, on its first dispatch; later dispatches of the same request, such as the <code>ERROR</code> dispatch that renders its error page, are not authorized again. The skip applies to every dispatcher type the security filter chain is registered for, which is <code>REQUEST</code> and <code>ERROR</code> by default. If <code>false</code>, every dispatch is authorized, for example when JSP forwards are being used and filter security is desired on each included fragment of the HTTP request</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">If <code>false</code> allow checks to happen multiple times, for example when JSP forwards are being used and filter security is desired on each included fragment of the HTTP request</p></td>
 </tr>
 </tbody>
 </table>
@@ -6744,9 +6302,6 @@ Logged in as <span class="tag">&lt;sec:username</span><span class="tag">/&gt;</s
 </div>
 <div class="paragraph">
 <p>For the <code>/webservice/**</code> URLs, we want all filters except for the standard <code>ExceptionTranslationFilter</code> since we want to use just the one configured for Basic Auth. And for the <code>/**</code> URLs (everything else) we want everything except for the Basic Auth filter and its configured <code>ExceptionTranslationFilter</code>.</p>
-</div>
-<div class="paragraph">
-<p>If you exclude <code>anonymousAuthenticationFilter</code>, a request without credentials has no authentication identity. Requests to secured URLs then trigger the configured authentication entry point. For an API configured with an HTTP 401 entry point, the response is <code>401 Unauthorized</code>; a form-login entry point may instead redirect to the login page. Keep an appropriate exception-translation filter in the chain (for example, the one configured for Basic Auth or REST) so authentication failures can be translated into the intended response.</p>
 </div>
 <div class="paragraph">
 <p>Additionally, you can use a <code>chainMap</code> configuration to declare one or more URL patterns which should have no filters applied. Use the name <code>'none'</code> for these patterns, e.g.</p>
@@ -8428,7 +7983,7 @@ logger <span class="string"><span class="delimiter">'</span><span class="content
 <h2 id="springSecurityAcl">18.5.1.2 ACL Plugin</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityAcl.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/7.1.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityAcl.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -10275,7 +9830,7 @@ the body content
 <h2 id="springSecurityCas">18.5.1.3 CAS Plugin</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityCas.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/7.1.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityCas.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -10284,7 +9839,7 @@ the body content
 <div class="sect2">
 <h3 id="cas-introduction">Introduction to the Spring Security CAS Plugin</h3>
 <div class="paragraph">
-<p>The CAS plugin adds <a href="https://apereo.github.io/cas">CAS</a> single sign-on support to a Grails application that uses Spring Security. It depends on the <a href="#springSecurityCore">Spring Security Core plugin</a>.</p>
+<p>The CAS plugin adds <a href="https://www.jasig.org/cas">CAS</a> single sign-on support to a Grails application that uses Spring Security. It depends on the <a href="#springSecurityCore">Spring Security Core plugin</a>.</p>
 </div>
 <div class="paragraph">
 <p>Once you have configured a CAS server and have configured your Grails application(s) as clients, you can authenticate to any application that is a client of the CAS server and be automatically authenticated to all other clients.</p>
@@ -10307,7 +9862,7 @@ the body content
 </table>
 </div>
 <div class="paragraph">
-<p><a href="https://apereo.github.io/cas">CAS</a> is a popular single sign-on implementation. It&#8217;s open source and has an Apache-like license, and is easy to get started with but is also highly configurable. In addition it has clients written in Java, .Net, PHP, Perl, and other languages.</p>
+<p><a href="https://www.jasig.org/cas">CAS</a> is a popular single sign-on implementation. It&#8217;s open source and has an Apache-like license, and is easy to get started with but is also highly configurable. In addition it has clients written in Java, .Net, PHP, Perl, and other languages.</p>
 </div>
 <div class="sect3">
 <h4 id="_installation">Installation</h4>
@@ -10344,22 +9899,7 @@ the body content
 <div class="sect3">
 <h4 id="_single_signout">Single Signout</h4>
 <div class="paragraph">
-<p>Single signout enables signing out of all CAS-managed applications with one logout. It is opt-in, because enabling it disables session fixation prevention - CAS maps the service ticket to the HTTP session id, so a logout request cannot be matched to a session that was replaced when the user authenticated:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="java">grails:
-   plugin:
-      springsecurity:
-         cas:
-            useSingleSignout: <span class="predefined-constant">true</span></code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>The plugin prints and logs a warning at startup when it is enabled, so the trade-off is visible.</p>
-</div>
-<div class="paragraph">
-<p>It works best when combined with the <code>afterLogoutUrl</code> parameter, for example:</p>
+<p>Single signout is enabled by default and enables signing out for all CAS-managed applications with one logout. This works best in the plugin when combined with the <code>afterLogoutUrl</code> parameter, for example:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -10374,8 +9914,7 @@ the body content
 <p>With this configuration, when a user logs out locally by navigating to <code>/logout/</code> they&#8217;ll then be redirected to the CAS server&#8217;s logout URL. This request includes a local URL to redirect back afterwards. When the whole process is finished they&#8217;ll be logged out locally and at the CAS server, so subsequent secure URLs at the local server or other CAS-managed servers will require a new login.</p>
 </div>
 <div class="paragraph">
-<p>To go back to the default and leave the single signout filter unregistered, keeping session fixation
-prevention in place, set it to <code>false</code> or remove the setting:</p>
+<p>If you don&#8217;t want the single signout filter registered, you can disable the feature:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -10482,52 +10021,21 @@ prevention in place, set it to <code>false</code> or remove the setting:</p>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">cas.proxyCallbackUrl</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>null</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">proxy callback url, e.g. 'http://localhost:8080/secure/receptor'. Only needed for proxy tickets, and only meaningful together with <code>cas.proxyReceptorUrl</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>null</code>, should be set</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">proxy callback url, e.g. 'http://localhost:8080/secure/receptor'</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">cas.proxyReceptorUrl</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>null</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">proxy receptor url, e.g. '/secure/receptor'. Only needed for proxy tickets, and only meaningful together with <code>cas.proxyCallbackUrl</code>. When unset, no request is treated as a proxy receptor request</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>null</code>, should be set</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">proxy receptor url, e.g. '/secure/receptor'</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">cas.useSingleSignout</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">if <code>true</code> a <code>org.apereo.cas.client.session. SingleSignOutFilter</code> is registered, and session fixation prevention is disabled (see below)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">if <code>true</code> a <code>org.jasig.cas.client.session. SingleSignOutFilter</code> is registered</p></td>
 </tr>
 </tbody>
 </table>
-<div class="admonitionblock warning">
-<table>
-<tr>
-<td class="icon">
-<i class="fa icon-warning" title="Warning"></i>
-</td>
-<td class="content">
-<div class="paragraph">
-<p>Single sign-out and session fixation prevention cannot both be active. CAS maps the service ticket
-to the HTTP session id, so if the session is replaced when the user authenticates, the session CAS
-later asks the application to invalidate no longer exists and the logout request has no effect.</p>
-</div>
-<div class="paragraph">
-<p><code>cas.useSingleSignout</code> is therefore opt-in. Enabling it makes the plugin set
-<code>grails.plugin.springsecurity.useSessionFixationPrevention</code> to <code>false</code> and define
-<code>sessionAuthenticationStrategy</code> accordingly, overriding whatever the core plugin configured, and log
-a warning at startup so the trade-off is visible:</p>
-</div>
-<div class="listingblock">
-<div class="title">grails-app/conf/application.groovy</div>
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy">grails.plugin.springsecurity.cas.useSingleSignout = <span class="predefined-constant">true</span></code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Leave it off to keep session fixation prevention and handle logout in the application instead.</p>
-</div>
-</td>
-</tr>
-</table>
-</div>
 </div>
 <div class="sect1">
 <h2 id="_api_reference">API Reference</h2>
@@ -10542,7 +10050,7 @@ a warning at startup so the trade-off is visible:</p>
 <h2 id="springSecurityLdap">18.5.1.4 LDAP Plugin</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityLdap.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/7.1.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityLdap.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -10587,7 +10095,7 @@ a warning at startup so the trade-off is visible:</p>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy">dependencies {
    ...
-   implementation 'org.apache.grails:grails-spring-security-ldap:8.0.1'
+   implementation 'org.apache.grails:grails-spring-security-ldap:7.1.8'
 }</code></pre>
 </div>
 </div>
@@ -10598,8 +10106,8 @@ a warning at startup so the trade-off is visible:</p>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy">dependencies {
     ...
-    implementation "org.apache.grails:grails-spring-security:8.0.1"
-    implementation "org.apache.grails:grails-spring-security-ldap:8.0.1"
+    implementation "org.apache.grails:grails-spring-security:7.1.8"
+    implementation "org.apache.grails:grails-spring-security-ldap:7.1.8"
 }</code></pre>
 </div>
 </div>
@@ -11190,7 +10698,7 @@ beans = {
 <h2 id="springSecurityOauth2">18.5.1.5 OAuth2 Plugin</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityOauth2.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/7.1.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityOauth2.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -11572,7 +11080,7 @@ it prevents people from using tokens from other providers to try to grain access
 <h2 id="springSecurityRest">18.5.1.6 REST Plugin</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityRest.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/7.1.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityRest.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -11967,7 +11475,7 @@ look at the [new chapter in the documentation|guide:tokenValidation].</p>
 
     <span class="comment">//Other dependencies</span>
 
-    implementation <span class="string"><span class="delimiter">&quot;</span><span class="content">org.apache.grails:grails-spring-security-rest:8.0.1</span><span class="delimiter">&quot;</span></span>
+    implementation <span class="string"><span class="delimiter">&quot;</span><span class="content">org.apache.grails:grails-spring-security-rest:7.1.8</span><span class="delimiter">&quot;</span></span>
 
 }</code></pre>
 </div>
@@ -11979,7 +11487,7 @@ artifact. For instance, for Memcached:</p>
 <div class="listingblock">
 <div class="title"><code>build.gradle</code></div>
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy">ext.springSecurityRestVersion = <span class="string"><span class="delimiter">'</span><span class="content">8.0.1</span><span class="delimiter">'</span></span>
+<pre class="CodeRay highlight"><code data-lang="groovy">ext.springSecurityRestVersion = <span class="string"><span class="delimiter">'</span><span class="content">7.1.8</span><span class="delimiter">'</span></span>
 
 dependencies {
 
@@ -12016,7 +11524,7 @@ used. Every submodule of the above list will automatically configure the token s
 </div>
 <div class="paragraph">
 <p>If you want your own token storage system, you need to implement
-<a href="https://grails.apache.org/docs/8.0.1/api/grails/plugin/springsecurity/rest/token/storage/TokenStorageService.html">TokenStorageService</a>
+<a href="https://grails.apache.org/docs/7.1.8/api/grails/plugin/springsecurity/rest/token/storage/TokenStorageService.html">TokenStorageService</a>
 and register it in <code>resources.groovy</code> as <code>tokenStorageService</code>.</p>
 </div>
 </div>
@@ -12200,7 +11708,7 @@ grails.plugin.springsecurity.onRestTokenCreationEvent = { e, appCtx -&gt;
 that you need.</p>
 </div>
 <div class="paragraph">
-<p>The <a href="https://grails.apache.org/docs/8.0.1/api/grails/plugin/springsecurity/rest/RestAuthenticationFilter.html">authentication filter</a>
+<p>The <a href="https://grails.apache.org/docs/7.1.8/api/grails/plugin/springsecurity/rest/RestAuthenticationFilter.html">authentication filter</a>
 uses the default <code>authenticationManager</code> bean, which in turn uses all the registered authentication
 providers. See the <a href="https://apache.github.io/grails-spring-security/latest/index.html#authenticationProviders">Spring Security Core guide</a>
 for more information about how to define your own providers. Note that you can easily plug any Spring Security sub-plugin
@@ -12334,7 +11842,7 @@ grails.plugin.springsecurity.rest.login.passwordPropertyName = <span class="stri
 </div>
 <div class="paragraph">
 <p>If your JSON request format is different, you can plug your own implementation by defining a class which extends
-<a href="https://grails.apache.org/docs/8.0.1/api/grails/plugin/springsecurity/rest/credentials/AbstractJsonPayloadCredentialsExtractor.html">AbstractJsonPayloadCredentialsExtractor</a>.
+<a href="https://grails.apache.org/docs/7.1.8/api/grails/plugin/springsecurity/rest/credentials/AbstractJsonPayloadCredentialsExtractor.html">AbstractJsonPayloadCredentialsExtractor</a>.
 The default implementation looks like this:</p>
 </div>
 <div class="listingblock">
@@ -12418,7 +11926,7 @@ The default implementation looks like this:</p>
 <div class="paragraph">
 <p>Logout is not possible when using JWT tokens (the default strategy), as no state is kept in the server. If
 you still want to have logout, you can provide your own implementation by creating a subclass of
-<a href="https://grails.apache.org/docs/8.0.1/api/grails/plugin/springsecurity/rest/token/storage/jwt/JwtTokenStorageService.html">JwtTokenStorageService</a>
+<a href="https://grails.apache.org/docs/7.1.8/api/grails/plugin/springsecurity/rest/token/storage/jwt/JwtTokenStorageService.html">JwtTokenStorageService</a>
 and overriding the methods <code>storeToken</code> and <code>removeToken</code>.</p>
 </div>
 <div class="paragraph">
@@ -12434,7 +11942,7 @@ on every access).</p>
 </table>
 </div>
 <div class="paragraph">
-<p>The <a href="https://grails.apache.org/docs/8.0.1/api/grails/plugin/springsecurity/rest/RestLogoutFilter.html">logout filter</a>
+<p>The <a href="https://grails.apache.org/docs/7.1.8/api/grails/plugin/springsecurity/rest/RestLogoutFilter.html">logout filter</a>
 exposes an endpoint for deleting tokens. It will read the token from an HTTP header. If found, will delete it from the
 storage, sending a 200 response. Otherwise, it will send a 404 response.</p>
 </div>
@@ -12475,12 +11983,12 @@ more information about how this plugin uses JWT&#8217;s, check the <a href="#res
 <h4 id="_claims">Claims</h4>
 <div class="paragraph">
 <p>It is possible, to include additional claims in the JWT generated. To do so, you can plug one or more implementations of the interface
-<a href="https://grails.apache.org/docs/8.0.1/api/grails/plugin/springsecurity/rest/token/generation/jwt/CustomClaimProvider.html">CustomClaimProvider</a>,
+<a href="https://grails.apache.org/docs/7.1.8/api/grails/plugin/springsecurity/rest/token/generation/jwt/CustomClaimProvider.html">CustomClaimProvider</a>,
 and register them in Spring.</p>
 </div>
 <div class="paragraph">
 <p>The plugin comes prepackaged with a
-<a href="https://grails.apache.org/docs/8.0.1/api/grails/plugin/springsecurity/rest/token/generation/jwt/IssuerClaimProvider.html">IssuerClaimProvider</a>,
+<a href="https://grails.apache.org/docs/7.1.8/api/grails/plugin/springsecurity/rest/token/generation/jwt/IssuerClaimProvider.html">IssuerClaimProvider</a>,
 that sets the <code>iss</code> field of the JWT claim set, and which value is configurable using the following configuration property:
 <code>grails.plugin.springsecurity.rest.token.generation.jwt.issuer</code>.</p>
 </div>
@@ -12588,10 +12096,10 @@ and the signing / encryption algorithms are configurable, as long as they are su
 <div class="ulist">
 <ul>
 <li>
-<p><a href="https://grails.apache.org/docs/8.0.1/api/grails/plugin/springsecurity/rest/token/generation/SecureRandomTokenGenerator.html">Using java.security.SecureRandom</a>.</p>
+<p><a href="https://grails.apache.org/docs/7.1.8/api/grails/plugin/springsecurity/rest/token/generation/SecureRandomTokenGenerator.html">Using java.security.SecureRandom</a>.</p>
 </li>
 <li>
-<p><a href="https://grails.apache.org/docs/8.0.1/api/grails/plugin/springsecurity/rest/token/generation/UUIDTokenGenerator.html">Using java.util.UUID</a>.</p>
+<p><a href="https://grails.apache.org/docs/7.1.8/api/grails/plugin/springsecurity/rest/token/generation/UUIDTokenGenerator.html">Using java.util.UUID</a>.</p>
 </li>
 </ul>
 </div>
@@ -12627,13 +12135,13 @@ and the signing / encryption algorithms are configurable, as long as they are su
 <div class="paragraph">
 <p>That should be enough for most of the human beings. But if you still want to provide your own implementation,
 simply write a class implementing
-<a href="https://grails.apache.org/docs/8.0.1/api/grails/plugin/springsecurity/rest/token/generation/TokenGenerator.html">TokenGenerator</a>
+<a href="https://grails.apache.org/docs/7.1.8/api/grails/plugin/springsecurity/rest/token/generation/TokenGenerator.html">TokenGenerator</a>
 and wire it up in <code>resources.groovy</code> as <code>tokenGenerator</code>.</p>
 </div>
 <div class="paragraph">
 <p>The tokens are stored on the server using a <code>tokenStorageService</code> bean. The plugin comes with out-of-the-box support
 for JWT, Memcached, GORM and <a href="http://grails.org/plugin/cache">Grails Cache</a>, but you can use your own strategy implementing the
-<a href="https://grails.apache.org/docs/8.0.1/api/grails/plugin/springsecurity/rest/token/storage/TokenStorageService.html">TokenStorageService</a>
+<a href="https://grails.apache.org/docs/7.1.8/api/grails/plugin/springsecurity/rest/token/storage/TokenStorageService.html">TokenStorageService</a>
 interface.</p>
 </div>
 <div class="admonitionblock note">
@@ -13386,7 +12894,7 @@ the chapter about token validation first.</p>
 </div>
 <div class="paragraph">
 <p>If you want your own implementation, simply create a class implementing
-<a href="https://grails.apache.org/docs/8.0.1/api/grails/plugin/springsecurity/rest/token/rendering/AccessTokenJsonRenderer.html">AccessTokenJsonRenderer</a>
+<a href="https://grails.apache.org/docs/7.1.8/api/grails/plugin/springsecurity/rest/token/rendering/AccessTokenJsonRenderer.html">AccessTokenJsonRenderer</a>
 and wire it up in <code>resources.groovy</code> with name <code>accessTokenJsonRenderer</code>.</p>
 </div>
 <div class="admonitionblock note">
@@ -13486,7 +12994,7 @@ grails.plugin.springsecurity.rest.token.validation.headerName = <span class="str
 </div>
 <div class="paragraph">
 <p>If you still want to have full access and read the token from a different part of the request, you can implement a
-<a href="https://grails.apache.org/docs/8.0.1/api/grails/plugin/springsecurity/rest/token/reader/TokenReader.html">TokenReader</a>
+<a href="https://grails.apache.org/docs/7.1.8/api/grails/plugin/springsecurity/rest/token/reader/TokenReader.html">TokenReader</a>
 and register it in your <code>resources.groovy</code>  as <code>tokenReader</code>.</p>
 </div>
 <div class="admonitionblock note">
@@ -13774,9 +13282,9 @@ redirects to the <code>frontendCallbackUrl</code> instead.</p>
 </div>
 <div class="paragraph">
 <p>Upon successful OAuth authorisation (after step 6.1 in the above diagram), an
-<a href="https://grails.apache.org/docs/8.0.1/api/grails/plugin/springsecurity/rest/oauth/OauthUser.html">OauthUser</a>
+<a href="https://grails.apache.org/docs/7.1.8/api/grails/plugin/springsecurity/rest/oauth/OauthUser.html">OauthUser</a>
 will be stored in the security context. This is done by a bean named <code>oauthUserDetailsService</code>. The
-<a href="https://grails.apache.org/docs/8.0.1/api/grails/plugin/springsecurity/rest/oauth/DefaultOauthUserDetailsService.html">default implementation</a>
+<a href="https://grails.apache.org/docs/7.1.8/api/grails/plugin/springsecurity/rest/oauth/DefaultOauthUserDetailsService.html">default implementation</a>
 delegates to the configured <code>userDetailsService</code> bean, passing the profile ID as the username:</p>
 </div>
 <div class="listingblock">
@@ -14152,7 +13660,7 @@ way of using HTTP sessions. So not acceptable.</p>
 <h2 id="springSecurityUi">18.5.1.7 UI Plugin</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityUi.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/7.1.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityUi.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -15453,7 +14961,7 @@ grails.plugin.springsecurity.ui.forgotPassword.emailSubject = <span class="strin
 <div class="sect3">
 <h4 id="_i18n">I18N</h4>
 <div class="paragraph">
-<p>All of the plugin&#8217;s displayed strings are localized and stored in the plugin&#8217;s <code>grails-app/i18n/spring-security-ui.properties</code> file. You can override any of these values by putting an override in your application&#8217;s <code>grails-app/i18n/messages.properties</code> file, which takes precedence over every plugin&#8217;s bundles.</p>
+<p>All of the plugin&#8217;s displayed strings are localized and stored in the plugin&#8217;s <code>grails-app/i18n/messages.spring-security-ui.properties</code> file. You can override any of these values by putting an override in your application&#8217;s <code>grails-app/i18n/messages.properties</code> file.</p>
 </div>
 </div>
 <div class="sect3">
@@ -16887,10 +16395,7 @@ The second service is a listener service which ensures that anytime an answer is
                             <div class="menu-item"><a href="../ref/Versions/Grails%20BOM%20Hibernate5.html">Grails BOM Hibernate5</a>
                             </div>
                             
-                            <div class="menu-item"><a href="../ref/Versions/Grails%20BOM%20Hibernate7.html">Grails BOM Hibernate7</a>
-                            </div>
-                            
-                            <div class="menu-item"><a href="../ref/Versions/Grails%20BOM%20Neo4j.html">Grails BOM Neo4j</a>
+                            <div class="menu-item"><a href="../ref/Versions/Grails%20BOM%20Micronaut.html">Grails BOM Micronaut</a>
                             </div>
                             
                             <div class="menu-item"><a href="../ref/Versions/Grails%20BOM.html">Grails BOM</a>
