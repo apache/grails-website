@@ -528,7 +528,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div id="header">
 <h1>GORM for Hibernate</h1>
 <div class="details">
-<span id="revnumber">version 9.0.0-M1</span>
+<span id="revnumber">version 8.1.0</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -614,7 +614,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <li><a href="#_data_service_write_operations">10.4. Data Service Write Operations</a></li>
 <li><a href="#_validating_data_services">10.5. Validating Data Services</a></li>
 <li><a href="#dataServicesMultipleDataSources">10.6. Data Services and Multiple Datasources</a></li>
-<li><a href="#dataServicesRxJava">10.7. RxJava Support</a></li>
+<li><a href="#_rxjava_support">10.7. RxJava Support</a></li>
 </ul>
 </li>
 <li><a href="#multipleDataSources">11. Multiple Data Sources</a>
@@ -911,12 +911,12 @@ abstract class BookService {
 <h2 id="gettingStarted">2. Getting Started</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>To use GORM 9.0.0-M1 for Hibernate in Grails 7 you can specify the following configuration in <code>build.gradle</code>:</p>
+<p>To use GORM 8.1.0 for Hibernate in Grails 7 you can specify the following configuration in <code>build.gradle</code>:</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy">dependencies {
-    implementation "org.grails.plugins:hibernate5:9.0.0-M1"
+    implementation "org.grails.plugins:hibernate5:8.1.0"
     runtimeOnly 'org.hibernate:hibernate-ehcache:5.6.15.Final', {
     // exclude javax variant of hibernate-core
     exclude group: 'org.hibernate', module: 'hibernate-core'
@@ -932,7 +932,7 @@ abstract class BookService {
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="properties">gormVersion=9.0.0-M1</code></pre>
+<pre class="CodeRay highlight"><code data-lang="properties">gormVersion=8.1.0</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -945,7 +945,7 @@ abstract class BookService {
     resolutionStrategy.eachDependency { DependencyResolveDetails details ->
         if( details.requested.group == 'org.grails' &&
             details.requested.name.startsWith('grails-datastore')) {
-            details.useVersion("9.0.0-M1")
+            details.useVersion("8.1.0")
         }
     }
 }
@@ -971,7 +971,7 @@ dependencies {
 <div class="sect2">
 <h3 id="hibernateVersions">2.2. Configuring Different Hibernate Versions</h3>
 <div class="paragraph">
-<p>There are various changes you have to make to your build depending on the version of Grails when using GORM 9.0.0-M1.</p>
+<p>There are various changes you have to make to your build depending on the version of Grails when using GORM 8.1.0.</p>
 </div>
 <div class="sect3">
 <h4 id="_grails_7_0_0_and_above_with_hibernate_5_6_x">2.2.1. Grails 7.0.0 and above with Hibernate 5.6.x</h4>
@@ -1059,7 +1059,7 @@ configurations.all {
 <div class="listingblock">
 <div class="title">build.gradle</div>
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy">implementation 'org.grails:gorm-hibernate5-spring-boot:9.0.0-M1'</code></pre>
+<pre class="CodeRay highlight"><code data-lang="groovy">implementation 'org.grails:gorm-hibernate5-spring-boot:8.1.0'</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -1178,7 +1178,7 @@ If your GORM entities are in a different package, specify the package name as th
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy">implementation platform("org.apache.grails:grails-bom:9.0.0-M1")
+<pre class="CodeRay highlight"><code data-lang="groovy">implementation platform("org.apache.grails:grails-bom:8.1.0")
 implementation "org.apache.grails.data:grails-data-hibernate5-core"
 runtimeOnly "com.h2database"
 runtimeOnly "org.apache.tomcat:tomcat-jdbc"
@@ -1496,6 +1496,11 @@ p.delete()</code></pre>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>grails.gorm.failOnError</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Whether to throw an exception on validation error</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>grails.gorm.leftJoinAssociationSort</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether a sort by a property of an association joins the association with a left join and so keeps the instances whose association is <code>null</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code> (<code>false</code> before Grails 8.1)</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>grails.gorm.default.mapping</code></p></td>
@@ -2468,15 +2473,7 @@ If you define the <code>Address</code> class in a separate Groovy file in the <c
 <p>In the above example we have a parent <code>Content</code> class and then various child classes with more specific behaviour.</p>
 </div>
 <div class="sect3">
-<h4 id="_plain_superclasses">5.3.1. Plain Superclasses</h4>
-<div class="paragraph">
-<p>A domain class can also extend a plain, non-domain class kept in <code>src/main/groovy</code> without an entity annotation.
-Generated <code>id</code> and <code>version</code> properties are declared within the domain hierarchy, not on the plain base. If a domain ancestor exists above a plain intermediate class, the generated properties remain on that domain ancestor rather than being duplicated on the child.
-Annotating a plain base with <code>grails.gorm.dirty.checking.DirtyCheck</code> opts it into dirty checking, but does not make it a domain class or cause generated <code>id</code> and <code>version</code> properties to be placed on it. Explicitly declared properties are still inherited normally.</p>
-</div>
-</div>
-<div class="sect3">
-<h4 id="_considerations">5.3.2. Considerations</h4>
+<h4 id="_considerations">5.3.1. Considerations</h4>
 <div class="paragraph">
 <p>At the database level GORM by default uses table-per-hierarchy mapping with a discriminator column called <code>class</code> so the parent class (<code>Content</code>) and its subclasses (<code>BlogEntry</code>, <code>Book</code> etc.), share the <strong>same</strong> table.</p>
 </div>
@@ -2488,7 +2485,7 @@ Annotating a plain base with <code>grails.gorm.dirty.checking.DirtyCheck</code> 
 </div>
 </div>
 <div class="sect3">
-<h4 id="_polymorphic_queries">5.3.3. Polymorphic Queries</h4>
+<h4 id="_polymorphic_queries">5.3.2. Polymorphic Queries</h4>
 <div class="paragraph">
 <p>The upshot of inheritance is that you get the ability to polymorphically query. For example using the <a href="../api/org/grails/datastore/gorm/GormEntity.html#list()">list()</a> method on the <code>Content</code> super class will return all subclasses of <code>Content</code>:</p>
 </div>
@@ -3202,7 +3199,7 @@ Author.withCriteria {
 <p>When the requested path passes through a collection, as <code>flights</code> does in <code>fetch: ['flights.destination': JoinType.INNER]</code>, the query is restricted to the instances for which the join returns a row, here the airports that have a flight with a destination. The collection and the other associations on the path are fetched as well, with outer joins, so that the collection holds all of its elements: each airport is loaded with all of its flights, also those without a destination. A join type never leaves elements out of a fetched collection, which would leave a collection in the session that lacks some of its elements; it only decides which instances the query returns. To load only some elements of a collection, query for them, as in <code>Flight.where { airport == someAirport &amp;&amp; destination != null }</code>. A where query, a dynamic finder, <code>list</code> and a query by example with a typed collection fetch return each instance once. An unpaged criteria query returns an instance once for each fetched collection element. Plain <code>'join'</code> and <code>'eager'</code> collection fetches on example queries retain their legacy repeated roots. Each instance is counted once.</p>
 </div>
 <div class="paragraph">
-<p>A requested join type applies whether or not the query has a sort on the association, and also to <code>count</code>, to the <code>totalCount</code> of a paged list, to a query that is used as a subquery, and to <code>updateAll</code> and <code>deleteAll</code>, which leave out the instances that the join type leaves out of <code>list</code>. A sort is not applied to an update or a delete.</p>
+<p>A requested join type applies whether or not the query has a sort on the association, and also to <code>count</code>, to the <code>totalCount</code> of a paged list, to a query that is used as a subquery, and to <code>updateAll</code> and <code>deleteAll</code>, which leave out the instances that the join type leaves out of <code>list</code>. A sort is not applied to an update or a delete: while <code>grails.gorm.leftJoinAssociationSort</code> is off, a sort by a property of an association leaves the instances whose association is <code>null</code> out of <code>list</code>, and <code>updateAll</code> and <code>deleteAll</code> still change them.</p>
 </div>
 <div class="paragraph">
 <p>The <code>fetch</code> argument of <code>list</code>, <code>findWhere</code>, <code>findAllWhere</code>, and of <code>find</code> and <code>findAll</code> with an example, takes a join type too. <code>list</code> fetches the association with the requested join type, and returns each instance once when it fetches a collection. Hibernate does not support right joins in the criteria queries that <code>list</code> runs, so <code>list</code> applies <code>JoinType.RIGHT</code> like <code>JoinType.INNER</code>.</p>
@@ -4429,7 +4426,7 @@ Person p = bartQuery.find()</code></pre>
 <p>The path can cross more than one association, such as <code>owner.employer.name</code> where both <code>owner</code> and <code>employer</code> are associations. An association that the <code>where</code> query already joins is reused for the sort, and any other association on the path is joined for it.</p>
 </div>
 <div class="paragraph">
-<p>An association that is joined only for a sort is joined with a left join, so a sort by <code>owner.lastName</code> keeps the pets that have no owner. Whether they come first or last depends on how the database sorts nulls. A query can also request the join type of the association itself, with the <code>fetch</code> argument:</p>
+<p>An association that is joined only for a sort is joined with a left join, as the <code>grails.gorm.leftJoinAssociationSort</code> setting requests, so a sort by <code>owner.lastName</code> keeps the pets that have no owner. Whether they come first or last depends on how the database sorts nulls. The setting is on by default as of Grails 8.1. A query can also request the join type of the association itself, with the <code>fetch</code> argument:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -4441,7 +4438,17 @@ Person p = bartQuery.find()</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>If the query requests a join type for the association, for example with <code>fetch: [owner: JoinType.INNER]</code>, the association is joined with that join type, with and without the sort. This applies to every query that takes a sort, such as <code>list</code> and dynamic finders, not only to <code>where</code> queries. Sorting does not change what a query fetches either: a collection that is joined only for the sort is not fetched, and a collection that the query asks to fetch is fetched with and without the sort. In a query with <code>max</code> or <code>offset</code>, the fetch mode <code>'join'</code> fills the collection that the query sorts by from the rows of the page, so it holds only the elements on that page; request <code>JoinType.LEFT</code> for it instead, as in <code>fetch: [pets: JoinType.LEFT]</code>, to load the whole collection when it is first accessed. A static <code>list</code> is the exception, and a left join does not change what it returns. With <code>max</code>, as in <code>Owner.list(max: 10, sort: 'pets.name', fetch: [pets: 'join'])</code>, it pages through the owners and fetches all of their pets, unless the pets are a bag, a collection declared as a <code>Collection</code>, and the sort also names another collection: the bag is then loaded after the query, and <code>max</code> and <code>totalCount</code> go through the rows of the join of the sort. With an <code>offset</code> and no <code>max</code>, it counts rows of the join, not owners, so it can skip some of the pets of an owner and return the rest. When a query other than <code>list</code> also fetches a collection of the same class as the one that it sorts by, the sorted collection is fetched as well, so that Hibernate does not fill the other collection from the join of the sort; a query with <code>max</code> or <code>offset</code> loads that other collection after the query instead. The join of a sort returns a row for each element of the collection, and a bag, a collection declared as a <code>Collection</code>, cannot tell a repeated row from a repeated element. A query that sorts by a property of one collection and fetches a bag, also through an association, as with <code>fetch: ['owner.pets': JoinType.LEFT]</code>, or because a mapping declares <code>fetch: 'join'</code> for it, therefore loads that bag after the query, with a query of its own for each instance. A query that projects values, for example with <code>property</code>, loads no collection and is not affected.</p>
+<p>Set to <code>false</code>, the setting joins an association that is joined only for a sort with an inner join, as Grails did by default before 8.1, so a sort by <code>owner.lastName</code> leaves out the pets that have no owner. In a <code>where</code> query, a detached criteria or a dynamic finder, a sort by the identifier of the last association on a longer path, such as <code>owner.employer.id</code>, then does not join that association: it sorts by the foreign key that <code>owner</code> holds, and so still keeps the pets whose owner has no employer. A <code>hasOne</code> association has no such foreign key and is joined. A static <code>list</code> and a criteria query join that association with an inner join as well, so they leave out the pets whose owner has no employer. An application that sets it to <code>false</code> logs a warning at startup, since Grails 9 removes the setting:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">grails</span>:
+    <span class="key">gorm</span>:
+        <span class="key">leftJoinAssociationSort</span>: <span class="string"><span class="content">false</span></span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>If the query requests a join type for the association, for example with <code>fetch: [owner: JoinType.INNER]</code>, the association is joined with that join type, with and without the sort. The setting applies to every query that takes a sort, such as <code>list</code> and dynamic finders, not only to <code>where</code> queries. With the setting on, sorting does not change what a query fetches either: a collection that is joined only for the sort is not fetched, and a collection that the query asks to fetch is fetched with and without the sort. In a query with <code>max</code> or <code>offset</code>, the fetch mode <code>'join'</code> fills the collection that the query sorts by from the rows of the page, so it holds only the elements on that page; request <code>JoinType.LEFT</code> for it instead, as in <code>fetch: [pets: JoinType.LEFT]</code>, to load the whole collection when it is first accessed. A static <code>list</code> is the exception, with the setting on and off, and a left join does not change what it returns. With <code>max</code>, as in <code>Owner.list(max: 10, sort: 'pets.name', fetch: [pets: 'join'])</code>, it pages through the owners and fetches all of their pets, unless the pets are a bag, a collection declared as a <code>Collection</code>, and the sort also names another collection: the bag is then loaded after the query, and <code>max</code> and <code>totalCount</code> go through the rows of the join of the sort. With the setting off, a sort through an association of the pets, such as <code>pets.vet.name</code>, joins that association with an inner join, so the list leaves out the pets that have no vet and the owners that have no pets. With an <code>offset</code> and no <code>max</code>, it counts rows of the join, not owners, so it can skip some of the pets of an owner and return the rest. When a query other than <code>list</code> also fetches a collection of the same class as the one that it sorts by, the sorted collection is fetched as well, so that Hibernate does not fill the other collection from the join of the sort; a query with <code>max</code> or <code>offset</code> loads that other collection after the query instead. Both also hold without the setting when the query requests a left join for the collection that it sorts by. The join of a sort returns a row for each element of the collection, and a bag, a collection declared as a <code>Collection</code>, cannot tell a repeated row from a repeated element. A query that sorts by a property of one collection and fetches a bag, also through an association, as with <code>fetch: ['owner.pets': JoinType.LEFT]</code>, or because a mapping declares <code>fetch: 'join'</code> for it, therefore loads that bag after the query, with a query of its own for each instance. This also holds without the setting. A query that projects values, for example with <code>property</code>, loads no collection and is not affected.</p>
 </div>
 <div class="paragraph">
 <p>If the <code>where</code> query defines an explicit alias for the association, you can sort by the alias instead:</p>
@@ -6219,49 +6226,23 @@ If you have <code>nullable: false</code> constraints on either <code>dateCreated
 <p>It is also possible to disable the automatic timestamping temporarily. This is most typically done in the case of a test where you need to define values for the <code>dateCreated</code> or <code>lastUpdated</code> in the past. It may also be useful for importing old data from other systems where you would like to keep the current values of the timestamps.</p>
 </div>
 <div class="paragraph">
-<p>Timestamps can be temporarily disabled for all domains, a specified list of domains, or a single domain. To get started, you need a reference to the <code>AutoTimestampEventListener</code> that handles the domain class, which the domain class answers with:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy">Foo.autoTimestampEventListener.withoutTimestamps {
-    <span class="keyword">new</span> Foo(<span class="key">dateCreated</span>: <span class="keyword">new</span> <span class="predefined-type">Date</span>() - <span class="integer">2</span>, <span class="key">lastUpdated</span>: <span class="keyword">new</span> <span class="predefined-type">Date</span>() - <span class="integer">1</span>).save(<span class="key">flush</span>: <span class="predefined-constant">true</span>)
-}</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Each datastore has a listener of its own, and so does each data source of an application with several and each tenant with a database or schema of its own. A listener only handles the saves made through its own datastore, so turning timestamps off on one leaves the saves to another data source timestamped. <code>Foo.autoTimestampEventListener</code> is the listener of the data source that a save of <code>Foo</code> made from the same place goes to: its default data source, the one a <code>Foo.secondary.withTransaction { }</code> block or a method annotated <code>@Transactional(connection = 'secondary')</code> routes it to, or the current tenant&#8217;s for a multi-tenant class. For another data source of a class mapped to several, name the data source, as in <code>Foo.secondary.autoTimestampEventListener</code>.</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy"><span class="comment">// Car is mapped to the default data source and Person to the 'people' data source</span>
-Car.autoTimestampEventListener.withoutTimestamps {
-    car.save(<span class="key">flush</span>: <span class="predefined-constant">true</span>)
-}
-Person.autoTimestampEventListener.withoutTimestamps {
-    person.save(<span class="key">flush</span>: <span class="predefined-constant">true</span>)
-}</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>The <code>autoTimestampEventListener</code> bean, and the <code>getAutoTimestampEventListener</code> method of the datastore bean, return the listener of the default data source.</p>
+<p>Timestamps can be temporarily disabled for all domains, a specified list of domains, or a single domain. To get started, you need to get a reference to the <code>AutoTimestampEventListener</code>. If you already have access to the datastore, you can execute the <code>getAutoTimestampEventListener</code> method. If you don&#8217;t have access to the datastore, inject the <code>autoTimestampEventListener</code> bean.</p>
 </div>
 <div class="paragraph">
 <p>Once you have a reference to the event listener, you can execute <code>withoutDateCreated</code>, <code>withoutLastUpdated</code>, or <code>withoutTimestamps</code>. The <code>withoutTimestamps</code> method will temporarily disable both <code>dateCreated</code> and <code>lastUpdated</code>.</p>
 </div>
 <div class="paragraph">
-<p>Example, where <code>Foo</code>, <code>Bar</code> and <code>FooBar</code> share a data source:</p>
+<p>Example:</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">def</span> autoTimestampEventListener = Foo.autoTimestampEventListener
-
-<span class="comment">//Only the dateCreated property handling will be disabled for only the Foo domain</span>
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="comment">//Only the dateCreated property handling will be disabled for only the Foo domain</span>
 autoTimestampEventListener.withoutDateCreated(Foo) {
     <span class="keyword">new</span> Foo(<span class="key">dateCreated</span>: <span class="keyword">new</span> <span class="predefined-type">Date</span>() - <span class="integer">1</span>).save(<span class="key">flush</span>: <span class="predefined-constant">true</span>)
 }
 
 <span class="comment">//Only the lastUpdated property handling will be disabled for only the Foo and Bar domains</span>
-autoTimestampEventListener.withoutLastUpdated([Foo, Bar]) {
+autoTimestampEventListener.withoutLastUpdated(Foo, Bar) {
     <span class="keyword">new</span> Foo(<span class="key">lastUpdated</span>: <span class="keyword">new</span> <span class="predefined-type">Date</span>() - <span class="integer">1</span>, <span class="key">bar</span>: <span class="keyword">new</span> Bar(<span class="key">lastUpdated</span>: <span class="keyword">new</span> <span class="predefined-type">Date</span>() + <span class="integer">1</span>)).save(<span class="key">flush</span>: <span class="predefined-constant">true</span>)
 }
 
@@ -8685,17 +8666,29 @@ Domain static methods work under <code>@CompileStatic</code> and route to the co
 </div>
 </div>
 <div class="sect2">
-<h3 id="dataServicesRxJava">10.7. RxJava Support</h3>
+<h3 id="_rxjava_support">10.7. RxJava Support</h3>
 <div class="paragraph">
-<p>GORM Data Services also support returning RxJava 3 <a href="https://reactivex.io/RxJava/3.x/javadoc/io/reactivex/rxjava3/core/Observable.html">io.reactivex.rxjava3.core.Observable</a> or <a href="https://reactivex.io/RxJava/3.x/javadoc/io/reactivex/rxjava3/core/Single.html">io.reactivex.rxjava3.core.Single</a> types.</p>
+<p>GORM Data Services also support returning RxJava 1.x <a href="https://reactivex.io/RxJava/1.x/javadoc/rx/Observable.html">rx.Observable</a> or <a href="https://reactivex.io/RxJava/1.x/javadoc/rx/Single.html">rx.Single</a> types.</p>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+RxJava 2.x support is planned for a future release
+</td>
+</tr>
+</table>
 </div>
 <div class="paragraph">
-<p>To use the RxJava support you need to ensure that the <code>grails-datamapping-rx</code> dependency is on the classpath by adding the following to <code>build.gradle</code>:</p>
+<p>To use the RxJava support you need to ensure that the <code>grails-datastore-gorm-rx</code> dependencies is on the classpath by adding the following to <code>build.gradle</code>:</p>
 </div>
 <div class="listingblock">
 <div class="title">build.gradle</div>
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy">implementation <span class="string"><span class="delimiter">&quot;</span><span class="content">org.apache.grails.data:grails-datamapping-rx</span><span class="delimiter">&quot;</span></span></code></pre>
+<pre class="CodeRay highlight"><code data-lang="groovy">compile "org.grails:grails-datastore-gorm-rx:8.1.0"</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -8703,7 +8696,7 @@ Domain static methods work under <code>@CompileStatic</code> and route to the co
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">import</span> <span class="include">io.reactivex.rxjava3.core.Single</span>
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">import</span> <span class="include">rx.*</span>
 
 <span class="annotation">@Service</span>(<span class="predefined-type">Book</span>)
 <span class="type">interface</span> BookService {
@@ -8712,11 +8705,11 @@ Domain static methods work under <code>@CompileStatic</code> and route to the co
 </div>
 </div>
 <div class="paragraph">
-<p>When a <code>Single</code> is used then a single result is returned, and a query that finds nothing signals a <code>java.util.NoSuchElementException</code>, since an RxJava 3 <code>Single</code> cannot complete without a value. To query multiple results use an <code>Observable</code> instead, which completes without emitting when nothing is found:</p>
+<p>When a <code>rx.Single</code> is used then a single result is returned. To query multiple results use an <code>rx.Observable</code> instead:</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">import</span> <span class="include">io.reactivex.rxjava3.core.Observable</span>
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">import</span> <span class="include">rx.*</span>
 
 <span class="annotation">@Service</span>(<span class="predefined-type">Book</span>)
 <span class="type">interface</span> BookService {
@@ -8725,12 +8718,11 @@ Domain static methods work under <code>@CompileStatic</code> and route to the co
 </div>
 </div>
 <div class="paragraph">
-<p>The same applies to a projection: a <code>Single</code> of the projected type returns one value, and an <code>Observable</code> of the projected type emits every value:</p>
+<p>The same applies to a projection: a <code>rx.Single</code> of the projected type returns one value, and a <code>rx.Observable</code> of the projected type emits every value:</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">import</span> <span class="include">io.reactivex.rxjava3.core.Observable</span>
-<span class="keyword">import</span> <span class="include">io.reactivex.rxjava3.core.Single</span>
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">import</span> <span class="include">rx.*</span>
 
 <span class="annotation">@Service</span>(<span class="predefined-type">Book</span>)
 <span class="type">interface</span> BookService {
@@ -8740,7 +8732,7 @@ Domain static methods work under <code>@CompileStatic</code> and route to the co
 </div>
 </div>
 <div class="paragraph">
-<p>For regular GORM entities, the blocking persistence operation runs when the result is subscribed to, on the subscribing thread, and the result is delivered by default on RxJava&#8217;s <a href="https://reactivex.io/RxJava/3.x/javadoc/io/reactivex/rxjava3/schedulers/Schedulers.html#io--">IO Scheduler</a>. Subscribe from a separate task to keep a blocking operation off a request thread.</p>
+<p>For regular GORM entities, GORM will by default execute the persistence operation using RxJava&#8217;s <a href="https://reactivex.io/RxJava/1.x/javadoc/rx/schedulers/Schedulers.html#io()">IO Scheduler</a>.</p>
 </div>
 <div class="admonitionblock note">
 <table>
@@ -8755,14 +8747,14 @@ For RxGORM entities where the underlying database supports non-blocking access t
 </table>
 </div>
 <div class="paragraph">
-<p>You can deliver the result on a different scheduler using the <code>RxSchedule</code> annotation:</p>
+<p>You can run the operation on a different scheduler using the <code>RxSchedule</code> annotation:</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">import</span> <span class="include">io.reactivex.rxjava3.core.Observable</span>
-<span class="keyword">import</span> <span class="include">io.reactivex.rxjava3.schedulers.Schedulers</span>
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">import</span> <span class="include">rx.*</span>
 <span class="keyword">import</span> <span class="include">grails.gorm.rx.services.RxSchedule</span>
 <span class="keyword">import</span> <span class="include">grails.gorm.services.Service</span>
+<span class="keyword">import</span> <span class="include">rx.schedulers.Schedulers</span>
 
 <span class="annotation">@Service</span>(<span class="predefined-type">Book</span>)
 <span class="type">interface</span> BookService {
@@ -9215,7 +9207,7 @@ SessionFactory sessionFactory = hibernateDatastore
 <i class="fa icon-tip" title="Tip"></i>
 </td>
 <td class="content">
-If you are interested in more examples, an <a href="https://github.com/apache/grails-core/blob/9.0.0-M1/grails-data-mongodb/core/src/main/groovy/org/grails/datastore/mapping/mongo/connections/MongoConnectionSources.groovy">implementation exists for MongoDB</a> that reads connection sources from a MongoDB collection. However, it doesn&#8217;t implement support for provision MongoDB instances at runtime.
+If you are interested in more examples, an <a href="https://github.com/apache/grails-core/blob/8.1.0/grails-data-mongodb/core/src/main/groovy/org/grails/datastore/mapping/mongo/connections/MongoConnectionSources.groovy">implementation exists for MongoDB</a> that reads connection sources from a MongoDB collection. However, it doesn&#8217;t implement support for provision MongoDB instances at runtime.
 </td>
 </tr>
 </table>
@@ -9510,7 +9502,7 @@ sessionFactory.openSession()</code></pre>
 <div class="listingblock">
 <div class="title">build.gradle</div>
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy">compile "org.grails:grails-datastore-web:9.0.0-M1"</code></pre>
+<pre class="CodeRay highlight"><code data-lang="groovy">compile "org.grails:grails-datastore-web:8.1.0"</code></pre>
 </div>
 </div>
 </div>
@@ -10316,13 +10308,13 @@ JUnit doesn&#8217;t have anything like Spock&#8217;s <code>AutoCleanup</code> so
 <pre class="CodeRay highlight"><code data-lang="groovy">buildscript {
    dependencies {
       ...
-      classpath 'org.apache.grails:grails-data-hibernate5-dbmigration:9.0.0-M1'
+      classpath 'org.apache.grails:grails-data-hibernate5-dbmigration:8.1.0'
    }
 }
 
 dependencies {
    ...
-     implementation 'org.apache.grails:grails-data-hibernate5-dbmigration:9.0.0-M1'
+     implementation 'org.apache.grails:grails-data-hibernate5-dbmigration:8.1.0'
 }</code></pre>
 </div>
 </div>
@@ -13470,7 +13462,7 @@ For the <code>dataSource</code> parameter, if the data source is configured as <
 </div>
 <div id="footer">
 <div id="footer-text">
-Version 9.0.0-M1<br>
+Version 8.1.0<br>
 </div>
 </div>
 </body>

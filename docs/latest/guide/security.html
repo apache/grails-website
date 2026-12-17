@@ -2,7 +2,7 @@
                       "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
 <head>
-    <title>18 Security 9.0.0-M1</title>
+    <title>18 Security 8.1.0</title>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <link rel="stylesheet" href="../css/main.css" type="text/css" media="screen, print" title="Style" charset="utf-8"/>
     <link rel="stylesheet" href="../css/pdf.css" type="text/css" media="print" title="PDF" charset="utf-8"/>
@@ -184,7 +184,7 @@ Companies deploy assistants like this [](https://kapa.ai) on docs via [website w
                 <div class="project">
                     <h1>18 Security</h1>
 
-                    <p><strong>Version:</strong> 9.0.0-M1</p>
+                    <p><strong>Version:</strong> 8.1.0</p>
                 </div>
 
                 
@@ -238,7 +238,7 @@ Companies deploy assistants like this [](https://kapa.ai) on docs via [website w
 <h1 id="security">18 Security</h1>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/9.0.x/grails-doc/src/en/guide/security.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.1.x/grails-doc/src/en/guide/security.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -443,74 +443,13 @@ A header that is enabled but has a blank <code>value</code> is not sent; Grails 
 If an application, another filter, or Spring Security has already set one of these headers on the response by the time it commits, Grails leaves that value unchanged.</p>
 </div>
 </div>
-<div class="sect4">
-<h5 id="_nonce_based_content_security_policy">Nonce-based Content Security Policy</h5>
-<div class="paragraph">
-<p>A policy can allow an inline script or style by a nonce rather than with <code>'unsafe-inline'</code>.
-Name the nonce in the policy with the <code>{nonce}</code> placeholder, which is the placeholder Spring Security 7.2 introduced:</p>
-</div>
-<div class="listingblock">
-<div class="title">grails-app/conf/application.yml</div>
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">grails</span>:
-    <span class="key">security</span>:
-        <span class="key">headers</span>:
-            <span class="key">content-security-policy</span>:
-                <span class="key">enabled</span>: <span class="string"><span class="content">true</span></span>
-                <span class="key">value</span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">script-src 'self' 'nonce-{nonce}'; style-src 'self' 'nonce-{nonce}'; object-src 'none'</span><span class="delimiter">&quot;</span></span></code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Each request then carries a nonce of its own, 128 random bits encoded in Base64, under the <code>_csp</code> request attribute.
-Every <code>{nonce}</code> in the policy is replaced with that nonce when the header is written.
-A view gives the nonce to each inline script and style with the <a href="../ref/Tags%20-%20GSP/cspNonce.html">cspNonce</a> tag, which works in a statically compiled page as well as a dynamic one:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="xml"><span class="tag">&lt;script</span> <span class="attribute-name">nonce</span>=<span class="string"><span class="delimiter">&quot;</span><span class="content">${g.cspNonce()}</span><span class="delimiter">&quot;</span></span><span class="tag">&gt;</span>
-<span class="inline">    document.getElementById(<span class="string"><span class="delimiter">'</span><span class="content">greeting</span><span class="delimiter">'</span></span>).textContent = <span class="string"><span class="delimiter">'</span><span class="content">Hello</span><span class="delimiter">'</span></span></span>
-<span class="tag">&lt;/script&gt;</span>
-<span class="tag">&lt;style</span> <span class="attribute-name">nonce</span>=<span class="string"><span class="delimiter">&quot;</span><span class="content">${g.cspNonce()}</span><span class="delimiter">&quot;</span></span><span class="tag">&gt;</span>
-<span class="inline">    <span class="id">#greeting</span> { <span class="key">font-weight</span>: <span class="value">bold</span> }</span>
-<span class="tag">&lt;/style&gt;</span></code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>The <a href="../ref/Tags%20-%20GSP/javascript.html">javascript</a> tag adds the nonce to the inline script it writes.
-Code outside a view, such as a controller or a service, reads the nonce with <code>ContentSecurityPolicyNonce.nonceOf(request)</code> from the <code>grails.web.http</code> package, which returns <code>null</code> when the request carries none.
-It compiles under <code>@GrailsCompileStatic</code> as well as in dynamic code, and it reads the nonce whichever of Grails or Spring Security generated it.
-A script or stylesheet loaded from the application&#8217;s own origin, such as an asset, is allowed by <code>'self'</code> and needs no nonce.</p>
-</div>
-<div class="paragraph">
-<p><code>_csp</code> is also the attribute Spring Security&#8217;s <code>ContentSecurityPolicyNonceGeneratingFilter</code> sets by default, so a view renders the right nonce whichever of the two generated it, and the header carries the same nonce:</p>
-</div>
-<div class="ulist">
-<ul>
-<li>
-<p>When Spring Security&#8217;s header configuration also writes a nonce-based policy, at Spring Boot&#8217;s default filter order, Spring Security&#8217;s nonce replaces the Grails one on the request.
-Spring Security&#8217;s header is written first, and the Grails policy is not sent.</p>
-</li>
-<li>
-<p>When the Spring Security filter chain is ordered ahead of <code>GrailsFilters.FIRST</code>, Grails keeps the nonce Spring Security put on the request and writes the Grails policy with it.</p>
-</li>
-</ul>
-</div>
-<div class="paragraph">
-<p>The <code>cspNonce</code> and <code>javascript</code> tags read the nonce from <code>_csp</code>.
-If Spring Security&#8217;s header configuration names another attribute with <code>nonceAttributeName</code>, render the nonce from that attribute instead.</p>
-</div>
-<div class="paragraph">
-<p>If the <code>_csp</code> attribute holds anything other than a Grails or Spring Security nonce, the policy is not sent, since a policy without the nonce would block every inline script the view gave one.
-Grails logs a warning the first time that happens.</p>
-</div>
-</div>
 </div>
 
 <a name="14.1 Securing Against Attacks"><!-- Legacy link --></a>
 <h2 id="securingAgainstAttacks">18.1 Securing Against Attacks</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/9.0.x/grails-doc/src/en/guide/security/securingAgainstAttacks.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.1.x/grails-doc/src/en/guide/security/securingAgainstAttacks.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -817,7 +756,7 @@ Grails logs a warning the first time that happens.</p>
 <h2 id="xssPrevention">18.2 Cross Site Scripting (XSS) Prevention</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/9.0.x/grails-doc/src/en/guide/security/xssPrevention.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.1.x/grails-doc/src/en/guide/security/xssPrevention.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -1095,7 +1034,7 @@ Although Grails plays it safe by default, that is no guarantee that your applica
 <h2 id="codecs">18.3 Encoding and Decoding Objects</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/9.0.x/grails-doc/src/en/guide/security/codecs.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.1.x/grails-doc/src/en/guide/security/codecs.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -1204,7 +1143,7 @@ Although Grails plays it safe by default, that is no guarantee that your applica
 <p><strong>XMLCodec</strong></p>
 </div>
 <div class="paragraph">
-<p>This codec performs XML escaping and unescaping. Encoding an object other than text or a primitive renders it as XML with <code>grails.converters.XML</code> when the application includes the <code>grails-xml</code> module, which the Grails 9 web starter and <code>grails-web-boot</code> bring; without the module the object&#8217;s string is escaped. It escapes &amp; , &lt; , &gt; , " , ' , \\\\ , @ , ` , non breaking space (\\\\u00a0), line separator (\\\\u2028) and paragraph separator (\\\\u2029).</p>
+<p>This codec performs XML escaping and unescaping. It escapes &amp; , &lt; , &gt; , " , ' , \\\\ , @ , ` , non breaking space (\\\\u00a0), line separator (\\\\u2028) and paragraph separator (\\\\u2029).</p>
 </div>
 <div class="paragraph">
 <p><strong>HTMLJSCodec</strong></p>
@@ -1366,7 +1305,7 @@ Repeat last search
 <h2 id="authentication">18.4 Authentication</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/9.0.x/grails-doc/src/en/guide/security/authentication.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.1.x/grails-doc/src/en/guide/security/authentication.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -1440,7 +1379,7 @@ Repeat last search
 <h2 id="securityPlugins">18.5 Security Plugins</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/9.0.x/grails-doc/src/en/guide/security/securityPlugins.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.1.x/grails-doc/src/en/guide/security/securityPlugins.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -1454,7 +1393,7 @@ Repeat last search
 <h2 id="springSecurity">18.5.1 Spring Security</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/9.0.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.1.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -1511,7 +1450,7 @@ These plugins were previously developed and released independently from the <a h
 <h2 id="springSecurityCore">18.5.1.1 Core Plugin</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/9.0.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityCore.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.1.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityCore.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -1582,7 +1521,7 @@ These plugins were previously developed and released independently from the <a h
 </div>
 </li>
 <li>
-<p>The Spring Security Core Plugin 9.0.0-M1 is now installed and integrated into your Grails project.</p>
+<p>The Spring Security Core Plugin 8.1.0 is now installed and integrated into your Grails project.</p>
 </li>
 <li>
 <p>You can start using the plugin&#8217;s features and commands in your application.</p>
@@ -3448,7 +3387,7 @@ springSecurityService.clearCachedRequestmaps()</code></pre>
 <div class="sect3">
 <h4 id="core-expressions">Using Expressions to Create Descriptive, Fine-Grained Rules</h4>
 <div class="paragraph">
-<p>Spring Security uses the <a href="https://docs.spring.io/spring-framework/reference/7.1.0/expressions.html">Spring Expression Language (SpEL)</a>, which allows you to declare the rules for guarding URLs more descriptively than does the traditional approach, and also allows much more fine-grained rules. Where you traditionally would specify a list of role names and/or special tokens (for example, <code>IS_AUTHENTICATED_FULLY</code>), with <a href="https://https://docs.spring.io/spring-security/reference/current/#el-access">Spring Security&#8217;s expression support</a>, you can instead use the embedded scripting language to define simple or complex access rules.</p>
+<p>Spring Security uses the <a href="https://docs.spring.io/spring-framework/reference/7.0.11/expressions.html">Spring Expression Language (SpEL)</a>, which allows you to declare the rules for guarding URLs more descriptively than does the traditional approach, and also allows much more fine-grained rules. Where you traditionally would specify a list of role names and/or special tokens (for example, <code>IS_AUTHENTICATED_FULLY</code>), with <a href="https://https://docs.spring.io/spring-security/reference/current/#el-access">Spring Security&#8217;s expression support</a>, you can instead use the embedded scripting language to define simple or complex access rules.</p>
 </div>
 <div class="paragraph">
 <p>You can use expressions with any of the previously described approaches to securing application URLs. For example, consider this annotated controller:</p>
@@ -4403,7 +4342,7 @@ You're not a user
 <div class="sect4">
 <h5 id="_authenticationeventpublisher">AuthenticationEventPublisher</h5>
 <div class="paragraph">
-<p>Spring Security publishes events using an <a href="https://docs.spring.io/spring-security/site/docs/current/api/org/springframework/security/authentication/AuthenticationEventPublisher.html">AuthenticationEventPublisher</a> which in turn fire events using the <a href="https://docs.spring.io/spring-framework/docs/7.1.0/javadoc-api/org/springframework/context/ApplicationEventPublisher.html">ApplicationEventPublisher</a>. By default no events are fired since the <code>AuthenticationEventPublisher</code> instance registered is a <code>grails.plugin.springsecurity.authentication.NullAuthenticationEventPublisher</code>. But you can enable event publishing by setting <code>grails.plugin.springsecurity.useSecurityEventListener = true</code> in <code>grails-app/conf/application.groovy</code>.</p>
+<p>Spring Security publishes events using an <a href="https://docs.spring.io/spring-security/site/docs/current/api/org/springframework/security/authentication/AuthenticationEventPublisher.html">AuthenticationEventPublisher</a> which in turn fire events using the <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/context/ApplicationEventPublisher.html">ApplicationEventPublisher</a>. By default no events are fired since the <code>AuthenticationEventPublisher</code> instance registered is a <code>grails.plugin.springsecurity.authentication.NullAuthenticationEventPublisher</code>. But you can enable event publishing by setting <code>grails.plugin.springsecurity.useSecurityEventListener = true</code> in <code>grails-app/conf/application.groovy</code>.</p>
 </div>
 <div class="paragraph">
 <p>You can use the <code>useSecurityEventListener</code> setting to temporarily disable and enable the callbacks, or enable them per-environment.</p>
@@ -4770,7 +4709,7 @@ grails.plugin.springsecurity.basic.realmName = <span class="string"><span class=
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">digest.passwordAlreadyEncoded</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Whether what is stored is already the hash a browser computes. Set for you unless <code>digest.useCleartextPasswords</code> is <code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether you are managing the password hashing yourself</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">digest.createAuthenticatedToken</p></td>
@@ -4780,7 +4719,7 @@ grails.plugin.springsecurity.basic.realmName = <span class="string"><span class=
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">digest.useCleartextPasswords</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">If <code>true</code>, passwords are stored as they were typed (not recommended). If <code>false</code>, the hash a browser computes from the username, realm name and password is stored</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">If <code>true</code>, a cleartext password encoder is used (not recommended). If <code>false</code>, passwords hashed by <code>DigestAuthPasswordEncoder</code> are stored in the database</p></td>
 </tr>
 </tbody>
 </table>
@@ -4788,15 +4727,7 @@ grails.plugin.springsecurity.basic.realmName = <span class="string"><span class=
 <p>Digest authentication has a problem in that by default you store cleartext passwords in your database. This is because the browser hashes your password along with the username and Realm name, and this is compared to the password hashed using the same algorithm during authentication. The browser does not know about your <code>MessageDigest</code> algorithm or salt source, so to hash them the same way you need to load a cleartext password from the database.</p>
 </div>
 <div class="paragraph">
-<p>The alternative is to store what the browser computes instead of the password. That is the default: with <code>digest.useCleartextPasswords</code> set to <code>false</code>, what a user has stored must be the MD5 hash of <code>username:realm:password</code>, which is what the filter needs and no more. MD5 is not recommended in general, but the username and realm name act as a salt. Changing the realm name makes every stored hash stop matching.</p>
-</div>
-<div class="paragraph">
-<p>The <code>passwordEncoder</code> bean cannot compute this hash, because an encoder is not given the username, so your application computes it wherever it saves a password:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy">password = <span class="string"><span class="delimiter">&quot;</span><span class="inline"><span class="inline-delimiter">${</span>username<span class="inline-delimiter">}</span></span><span class="content">:</span><span class="inline"><span class="inline-delimiter">${</span>realmName<span class="inline-delimiter">}</span></span><span class="content">:</span><span class="inline"><span class="inline-delimiter">${</span>password<span class="inline-delimiter">}</span></span><span class="delimiter">&quot;</span></span>.md5()</code></pre>
-</div>
+<p>The plugin does provide an alternative, although it has no configuration options (in particular the digest algorithm cannot be changed). If <code>digest.useCleartextPasswords</code> is <code>false</code> (the default), then the <code>passwordEncoder</code> bean is replaced with an instance of <code>grails.plugin.springsecurity.authentication.encoding.DigestAuthPasswordEncoder</code>. This encoder uses the same approach as the browser, that is, it combines your password along with your username and Realm name essentially as a salt, and hashes with MD5. MD5 is not recommended in general, but given the typical size of the salt it is reasonably safe to use.</p>
 </div>
 <div class="paragraph">
 <p>The only required attribute is <code>useDigestAuth</code>, which you must set to <code>true</code>, but you probably also want to change the realm name:</p>
@@ -4818,10 +4749,20 @@ grails.plugin.springsecurity.digest.realmName = <span class="string"><span class
 </td>
 <td class="content">
 <div class="paragraph">
-<p>What <code>s2-quickstart</code> generates hashes a password with <code>springSecurityService.encodePassword(password)</code>, in the user class or in its password encoder listener, which gives the wrong value for Digest authentication. Replace that call with the hash above, or set <code>digest.useCleartextPasswords</code> to <code>true</code> and store the password as it was typed.</p>
+<p>Note that since the Digest authentication password encoder is different from the typical encoders you must pass the username as the &#8220;salt&#8221; value. The code in the generated User class assumes you&#8217;re not using a salt value, so you&#8217;ll need to change the code in <code>encodePassword()</code> from</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy">password = springSecurityService.encodePassword(password)</code></pre>
+</div>
 </div>
 <div class="paragraph">
-<p>Digest authentication leaves <code>passwordEncoder</code> as configured, so <code>springSecurityService.encodePassword</code> and the users that other <code>UserDetailsService</code> beans or <code>spring.security.user.*</code> describe work as they do without it. The plugin&#8217;s <code>daoAuthenticationProvider</code> does not use it: it hashes a password that a form or Basic authentication sends the way a browser does, so a form signs a user in with their password in either mode, and not with the hash stored. A class named with <code>daoAuthenticationProviderBeanClass</code> is given <code>passwordEncoder</code> instead, unless it extends <code>grails.plugin.springsecurity.authentication.DigestDaoAuthenticationProvider</code>.</p>
+<p>to</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy">password = springSecurityService.encodePassword(password, username)</code></pre>
+</div>
 </div>
 </td>
 </tr>
@@ -6080,9 +6021,6 @@ grails.plugin.springsecurity.failureHandler.exceptionMappings = [
 <p>If you enable this feature, you must remove any cached instances after making a change that affects login. If you do not remove cached instances, even though a user&#8217;s account is locked or disabled, logins succeed because the database is bypassed. By removing the cached data, you force at trip to the database to retrieve the latest updates.</p>
 </div>
 <div class="paragraph">
-<p>The cache stores users by value: each lookup is given a copy, made by serializing the user, so erasing the password of the user that is signed in, which the authentication manager does by default, leaves the cached user with the password it is checked against. A user with a field that cannot be serialized is not cached and is loaded on every sign-in, with a warning; mark such a field <code>transient</code>. Changing a user read from the cache changes only that copy, so put it back with <code>userCache.putUserInCache</code> to change what is cached. In a native image the plugin registers its own user classes for this. A user class or id type of your own needs serialization metadata, which <code>traceNativeMetadata</code> records when the login form is listed in <code>forms</code>.</p>
-</div>
-<div class="paragraph">
 <p>Here is a sample Quartz job that demonstrates how to find and disable users with passwords that are too old:</p>
 </div>
 <div class="listingblock">
@@ -6351,7 +6289,7 @@ grails.plugin.springsecurity.failureHandler.exceptionMappings = [
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">fii.alwaysReauthenticate</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">If <code>true</code>, re-authenticates the <code>Authentication</code> in the <code>SecurityContext</code> for every request to a secured URL, unless its credentials were erased once it was authenticated, as <code>providerManager.eraseCredentialsAfterAuthentication</code> does by default</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">If <code>true</code>, re-authenticates when there is a <code>Authentication</code> in the <code>SecurityContext</code></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">fii.rejectPublicInvocations</p></td>
@@ -6719,7 +6657,7 @@ Logged in as <span class="tag">&lt;sec:username</span><span class="tag">/&gt;</s
 <div class="sect3">
 <h4 id="_requests_that_arrive_before_startup">Requests that arrive before startup</h4>
 <div class="paragraph">
-<p>While the application is starting, the plugin responds to every request with <code>503 Service Unavailable</code> and a <code>Retry-After</code> header of one second, which says the unavailability is temporary. That includes a request for a static resource. Requests are allowed through only after both of these have happened, in either order: the plugin has finished <code>doWithApplicationContext()</code>, and Spring Boot has published <code>ApplicationStartedEvent</code>.</p>
+<p>While the application is starting, the plugin responds to every request with <code>503 Service Unavailable</code>. That includes a request for a static resource. Requests are allowed through only after both of these have happened, in either order: the plugin has finished <code>doWithApplicationContext()</code>, and Spring Boot has published <code>ApplicationStartedEvent</code>.</p>
 </div>
 <div class="paragraph">
 <p>The property is <code>grails.plugin.springsecurity.rejectRequestsDuringStartup</code>. It defaults to <code>true</code>. Set it to <code>false</code> to let requests through during startup:</p>
@@ -7328,11 +7266,6 @@ beans = {
 <td class="tableblock halign-left valign-top"><p class="tableblock">requestCache.createSession</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Whether caching <code>SavedRequest</code> can trigger the creation of a session</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock">requestCache.ignoredPatterns</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>['/favicon.<strong>', '/apple-touch-icon</strong>.png', '/manifest.json', '/manifest.webmanifest', '/browserconfig.xml', '/.well-known/appspecific/com.chrome.devtools.json']</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Path patterns, relative to the context path, of requests that are never saved as the page to redirect to after a login. Browsers and their tools request these on their own, so a denied one would otherwise replace the page the user asked for. Set to <code>[]</code> to save every request</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">roleHierarchy</p></td>
@@ -8498,7 +8431,7 @@ logger <span class="string"><span class="delimiter">'</span><span class="content
 <h2 id="springSecurityAcl">18.5.1.2 ACL Plugin</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/9.0.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityAcl.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.1.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityAcl.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -10345,7 +10278,7 @@ the body content
 <h2 id="springSecurityCas">18.5.1.3 CAS Plugin</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/9.0.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityCas.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.1.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityCas.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -10612,7 +10545,7 @@ a warning at startup so the trade-off is visible:</p>
 <h2 id="springSecurityLdap">18.5.1.4 LDAP Plugin</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/9.0.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityLdap.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.1.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityLdap.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -10657,7 +10590,7 @@ a warning at startup so the trade-off is visible:</p>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy">dependencies {
    ...
-   implementation 'org.apache.grails:grails-spring-security-ldap:9.0.0-M1'
+   implementation 'org.apache.grails:grails-spring-security-ldap:8.1.0'
 }</code></pre>
 </div>
 </div>
@@ -10668,8 +10601,8 @@ a warning at startup so the trade-off is visible:</p>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy">dependencies {
     ...
-    implementation "org.apache.grails:grails-spring-security:9.0.0-M1"
-    implementation "org.apache.grails:grails-spring-security-ldap:9.0.0-M1"
+    implementation "org.apache.grails:grails-spring-security:8.1.0"
+    implementation "org.apache.grails:grails-spring-security-ldap:8.1.0"
 }</code></pre>
 </div>
 </div>
@@ -10919,7 +10852,7 @@ beans = {
 
     MyUserDetails(<span class="predefined-type">String</span> username, <span class="predefined-type">String</span> password, <span class="type">boolean</span> enabled, <span class="type">boolean</span> accountNonExpired,
                   <span class="type">boolean</span> credentialsNonExpired, <span class="type">boolean</span> accountNonLocked,
-                  <span class="predefined-type">Collection</span>&lt;? <span class="directive">extends</span> GrantedAuthority&gt; authorities, <span class="predefined-type">String</span> email, <span class="predefined-type">String</span> telephone) {
+                  <span class="predefined-type">Collection</span>&lt;GrantedAuthority&gt; authorities, <span class="predefined-type">String</span> email, <span class="predefined-type">String</span> telephone) {
 
         <span class="local-variable">super</span>(username, password, enabled, accountNonExpired, credentialsNonExpired,
                 accountNonLocked, authorities)
@@ -11260,7 +11193,7 @@ beans = {
 <h2 id="springSecurityOauth2">18.5.1.5 OAuth2 Plugin</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/9.0.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityOauth2.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.1.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityOauth2.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -11642,7 +11575,7 @@ it prevents people from using tokens from other providers to try to grain access
 <h2 id="springSecurityRest">18.5.1.6 REST Plugin</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/9.0.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityRest.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.1.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityRest.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -12037,7 +11970,7 @@ look at the [new chapter in the documentation|guide:tokenValidation].</p>
 
     <span class="comment">//Other dependencies</span>
 
-    implementation <span class="string"><span class="delimiter">&quot;</span><span class="content">org.apache.grails:grails-spring-security-rest:9.0.0-M1</span><span class="delimiter">&quot;</span></span>
+    implementation <span class="string"><span class="delimiter">&quot;</span><span class="content">org.apache.grails:grails-spring-security-rest:8.1.0</span><span class="delimiter">&quot;</span></span>
 
 }</code></pre>
 </div>
@@ -12049,7 +11982,7 @@ artifact. For instance, for Memcached:</p>
 <div class="listingblock">
 <div class="title"><code>build.gradle</code></div>
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy">ext.springSecurityRestVersion = <span class="string"><span class="delimiter">'</span><span class="content">9.0.0-M1</span><span class="delimiter">'</span></span>
+<pre class="CodeRay highlight"><code data-lang="groovy">ext.springSecurityRestVersion = <span class="string"><span class="delimiter">'</span><span class="content">8.1.0</span><span class="delimiter">'</span></span>
 
 dependencies {
 
@@ -12086,7 +12019,7 @@ used. Every submodule of the above list will automatically configure the token s
 </div>
 <div class="paragraph">
 <p>If you want your own token storage system, you need to implement
-<a href="https://grails.apache.org/docs/9.0.0-M1/api/grails/plugin/springsecurity/rest/token/storage/TokenStorageService.html">TokenStorageService</a>
+<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/storage/TokenStorageService.html">TokenStorageService</a>
 and register it in <code>resources.groovy</code> as <code>tokenStorageService</code>.</p>
 </div>
 </div>
@@ -12270,7 +12203,7 @@ grails.plugin.springsecurity.onRestTokenCreationEvent = { e, appCtx -&gt;
 that you need.</p>
 </div>
 <div class="paragraph">
-<p>The <a href="https://grails.apache.org/docs/9.0.0-M1/api/grails/plugin/springsecurity/rest/RestAuthenticationFilter.html">authentication filter</a>
+<p>The <a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/RestAuthenticationFilter.html">authentication filter</a>
 uses the default <code>authenticationManager</code> bean, which in turn uses all the registered authentication
 providers. See the <a href="https://apache.github.io/grails-spring-security/latest/index.html#authenticationProviders">Spring Security Core guide</a>
 for more information about how to define your own providers. Note that you can easily plug any Spring Security sub-plugin
@@ -12404,7 +12337,7 @@ grails.plugin.springsecurity.rest.login.passwordPropertyName = <span class="stri
 </div>
 <div class="paragraph">
 <p>If your JSON request format is different, you can plug your own implementation by defining a class which extends
-<a href="https://grails.apache.org/docs/9.0.0-M1/api/grails/plugin/springsecurity/rest/credentials/AbstractJsonPayloadCredentialsExtractor.html">AbstractJsonPayloadCredentialsExtractor</a>.
+<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/credentials/AbstractJsonPayloadCredentialsExtractor.html">AbstractJsonPayloadCredentialsExtractor</a>.
 The default implementation looks like this:</p>
 </div>
 <div class="listingblock">
@@ -12488,7 +12421,7 @@ The default implementation looks like this:</p>
 <div class="paragraph">
 <p>Logout is not possible when using JWT tokens (the default strategy), as no state is kept in the server. If
 you still want to have logout, you can provide your own implementation by creating a subclass of
-<a href="https://grails.apache.org/docs/9.0.0-M1/api/grails/plugin/springsecurity/rest/token/storage/jwt/JwtTokenStorageService.html">JwtTokenStorageService</a>
+<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/storage/jwt/JwtTokenStorageService.html">JwtTokenStorageService</a>
 and overriding the methods <code>storeToken</code> and <code>removeToken</code>.</p>
 </div>
 <div class="paragraph">
@@ -12504,7 +12437,7 @@ on every access).</p>
 </table>
 </div>
 <div class="paragraph">
-<p>The <a href="https://grails.apache.org/docs/9.0.0-M1/api/grails/plugin/springsecurity/rest/RestLogoutFilter.html">logout filter</a>
+<p>The <a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/RestLogoutFilter.html">logout filter</a>
 exposes an endpoint for deleting tokens. It will read the token from an HTTP header. If found, will delete it from the
 storage, sending a 200 response. Otherwise, it will send a 404 response.</p>
 </div>
@@ -12545,12 +12478,12 @@ more information about how this plugin uses JWT&#8217;s, check the <a href="#res
 <h4 id="_claims">Claims</h4>
 <div class="paragraph">
 <p>It is possible, to include additional claims in the JWT generated. To do so, you can plug one or more implementations of the interface
-<a href="https://grails.apache.org/docs/9.0.0-M1/api/grails/plugin/springsecurity/rest/token/generation/jwt/CustomClaimProvider.html">CustomClaimProvider</a>,
+<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/generation/jwt/CustomClaimProvider.html">CustomClaimProvider</a>,
 and register them in Spring.</p>
 </div>
 <div class="paragraph">
 <p>The plugin comes prepackaged with a
-<a href="https://grails.apache.org/docs/9.0.0-M1/api/grails/plugin/springsecurity/rest/token/generation/jwt/IssuerClaimProvider.html">IssuerClaimProvider</a>,
+<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/generation/jwt/IssuerClaimProvider.html">IssuerClaimProvider</a>,
 that sets the <code>iss</code> field of the JWT claim set, and which value is configurable using the following configuration property:
 <code>grails.plugin.springsecurity.rest.token.generation.jwt.issuer</code>.</p>
 </div>
@@ -12658,10 +12591,10 @@ and the signing / encryption algorithms are configurable, as long as they are su
 <div class="ulist">
 <ul>
 <li>
-<p><a href="https://grails.apache.org/docs/9.0.0-M1/api/grails/plugin/springsecurity/rest/token/generation/SecureRandomTokenGenerator.html">Using java.security.SecureRandom</a>.</p>
+<p><a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/generation/SecureRandomTokenGenerator.html">Using java.security.SecureRandom</a>.</p>
 </li>
 <li>
-<p><a href="https://grails.apache.org/docs/9.0.0-M1/api/grails/plugin/springsecurity/rest/token/generation/UUIDTokenGenerator.html">Using java.util.UUID</a>.</p>
+<p><a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/generation/UUIDTokenGenerator.html">Using java.util.UUID</a>.</p>
 </li>
 </ul>
 </div>
@@ -12697,13 +12630,13 @@ and the signing / encryption algorithms are configurable, as long as they are su
 <div class="paragraph">
 <p>That should be enough for most of the human beings. But if you still want to provide your own implementation,
 simply write a class implementing
-<a href="https://grails.apache.org/docs/9.0.0-M1/api/grails/plugin/springsecurity/rest/token/generation/TokenGenerator.html">TokenGenerator</a>
+<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/generation/TokenGenerator.html">TokenGenerator</a>
 and wire it up in <code>resources.groovy</code> as <code>tokenGenerator</code>.</p>
 </div>
 <div class="paragraph">
 <p>The tokens are stored on the server using a <code>tokenStorageService</code> bean. The plugin comes with out-of-the-box support
 for JWT, Memcached, GORM and <a href="http://grails.org/plugin/cache">Grails Cache</a>, but you can use your own strategy implementing the
-<a href="https://grails.apache.org/docs/9.0.0-M1/api/grails/plugin/springsecurity/rest/token/storage/TokenStorageService.html">TokenStorageService</a>
+<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/storage/TokenStorageService.html">TokenStorageService</a>
 interface.</p>
 </div>
 <div class="admonitionblock note">
@@ -13456,7 +13389,7 @@ the chapter about token validation first.</p>
 </div>
 <div class="paragraph">
 <p>If you want your own implementation, simply create a class implementing
-<a href="https://grails.apache.org/docs/9.0.0-M1/api/grails/plugin/springsecurity/rest/token/rendering/AccessTokenJsonRenderer.html">AccessTokenJsonRenderer</a>
+<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/rendering/AccessTokenJsonRenderer.html">AccessTokenJsonRenderer</a>
 and wire it up in <code>resources.groovy</code> with name <code>accessTokenJsonRenderer</code>.</p>
 </div>
 <div class="admonitionblock note">
@@ -13556,7 +13489,7 @@ grails.plugin.springsecurity.rest.token.validation.headerName = <span class="str
 </div>
 <div class="paragraph">
 <p>If you still want to have full access and read the token from a different part of the request, you can implement a
-<a href="https://grails.apache.org/docs/9.0.0-M1/api/grails/plugin/springsecurity/rest/token/reader/TokenReader.html">TokenReader</a>
+<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/reader/TokenReader.html">TokenReader</a>
 and register it in your <code>resources.groovy</code>  as <code>tokenReader</code>.</p>
 </div>
 <div class="admonitionblock note">
@@ -13844,9 +13777,9 @@ redirects to the <code>frontendCallbackUrl</code> instead.</p>
 </div>
 <div class="paragraph">
 <p>Upon successful OAuth authorisation (after step 6.1 in the above diagram), an
-<a href="https://grails.apache.org/docs/9.0.0-M1/api/grails/plugin/springsecurity/rest/oauth/OauthUser.html">OauthUser</a>
+<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/oauth/OauthUser.html">OauthUser</a>
 will be stored in the security context. This is done by a bean named <code>oauthUserDetailsService</code>. The
-<a href="https://grails.apache.org/docs/9.0.0-M1/api/grails/plugin/springsecurity/rest/oauth/DefaultOauthUserDetailsService.html">default implementation</a>
+<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/oauth/DefaultOauthUserDetailsService.html">default implementation</a>
 delegates to the configured <code>userDetailsService</code> bean, passing the profile ID as the username:</p>
 </div>
 <div class="listingblock">
@@ -14222,7 +14155,7 @@ way of using HTTP sessions. So not acceptable.</p>
 <h2 id="springSecurityUi">18.5.1.7 UI Plugin</h2>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/9.0.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityUi.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.1.x/grails-doc/src/en/guide/security/securityPlugins/springSecurity/springSecurityUi.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -16131,9 +16064,6 @@ The second service is a listener service which ensures that anytime an answer is
                             <div class="menu-item"><a href="../ref/Command%20Line/profile-info.html">profile-info</a>
                             </div>
                             
-                            <div class="menu-item"><a href="../ref/Command%20Line/query-tail.html">query-tail</a>
-                            </div>
-                            
                             <div class="menu-item"><a href="../ref/Command%20Line/run-app.html">run-app</a>
                             </div>
                             
@@ -16773,9 +16703,6 @@ The second service is a listener service which ensures that anytime an answer is
                             </div>
                             
                             <div class="menu-item"><a href="../ref/Tags%20-%20GSP/createLinkTo.html">createLinkTo</a>
-                            </div>
-                            
-                            <div class="menu-item"><a href="../ref/Tags%20-%20GSP/cspNonce.html">cspNonce</a>
                             </div>
                             
                             <div class="menu-item"><a href="../ref/Tags%20-%20GSP/currencySelect.html">currencySelect</a>
