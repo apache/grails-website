@@ -206,31 +206,34 @@ Companies deploy assistants like this [](https://kapa.ai) on docs via [website w
                     <div class="toc-item" style="margin-left:10px"><a href="#installation"><strong>15.3.1</strong><span>Installation</span></a>
                     </div>
                     
-                    <div class="toc-item" style="margin-left:10px"><a href="#upgradingMixin"><strong>15.3.2</strong><span>Upgrading From The Mixin Framework</span></a>
+                    <div class="toc-item" style="margin-left:10px"><a href="#unitTestingCommonFunctionality"><strong>15.3.2</strong><span>Common Functionality</span></a>
                     </div>
                     
-                    <div class="toc-item" style="margin-left:10px"><a href="#unitTestingControllers"><strong>15.3.3</strong><span>Unit Testing Controllers</span></a>
+                    <div class="toc-item" style="margin-left:10px"><a href="#upgradingMixin"><strong>15.3.3</strong><span>Upgrading From The Mixin Framework</span></a>
                     </div>
                     
-                    <div class="toc-item" style="margin-left:10px"><a href="#unitTestingDomainClasses"><strong>15.3.4</strong><span>Unit Testing Domain Classes</span></a>
+                    <div class="toc-item" style="margin-left:10px"><a href="#unitTestingControllers"><strong>15.3.4</strong><span>Unit Testing Controllers</span></a>
                     </div>
                     
-                    <div class="toc-item" style="margin-left:10px"><a href="#unitTestingServices"><strong>15.3.5</strong><span>Unit Testing Services</span></a>
+                    <div class="toc-item" style="margin-left:10px"><a href="#unitTestingDomainClasses"><strong>15.3.5</strong><span>Unit Testing Domain Classes</span></a>
                     </div>
                     
-                    <div class="toc-item" style="margin-left:10px"><a href="#unitTestingTagLibraries"><strong>15.3.6</strong><span>Unit Testing Tag Libraries</span></a>
+                    <div class="toc-item" style="margin-left:10px"><a href="#unitTestingServices"><strong>15.3.6</strong><span>Unit Testing Services</span></a>
                     </div>
                     
-                    <div class="toc-item" style="margin-left:10px"><a href="#unitTestingInterceptors"><strong>15.3.7</strong><span>Unit Testing Interceptors</span></a>
+                    <div class="toc-item" style="margin-left:10px"><a href="#unitTestingTagLibraries"><strong>15.3.7</strong><span>Unit Testing Tag Libraries</span></a>
                     </div>
                     
-                    <div class="toc-item" style="margin-left:10px"><a href="#unitTestingUrlMappings"><strong>15.3.8</strong><span>Unit Testing Url Mappings</span></a>
+                    <div class="toc-item" style="margin-left:10px"><a href="#unitTestingInterceptors"><strong>15.3.8</strong><span>Unit Testing Interceptors</span></a>
                     </div>
                     
-                    <div class="toc-item" style="margin-left:10px"><a href="#annotations"><strong>15.3.9</strong><span>Annotations</span></a>
+                    <div class="toc-item" style="margin-left:10px"><a href="#unitTestingUrlMappings"><strong>15.3.9</strong><span>Unit Testing Url Mappings</span></a>
                     </div>
                     
-                    <div class="toc-item" style="margin-left:10px"><a href="#usefulProperties"><strong>15.3.10</strong><span>Useful Properties</span></a>
+                    <div class="toc-item" style="margin-left:10px"><a href="#annotations"><strong>15.3.10</strong><span>Annotations</span></a>
+                    </div>
+                    
+                    <div class="toc-item" style="margin-left:10px"><a href="#usefulProperties"><strong>15.3.11</strong><span>Useful Properties</span></a>
                     </div>
                     
                     <div class="toc-item" style="margin-left:0px"><a href="#integrationTesting"><strong>15.4</strong><span>Integration Testing</span></a>
@@ -763,7 +766,317 @@ The dependencies are only required to implement unit tests for Grails Artifacts.
 </div>
 
 
-<h2 id="upgradingMixin">15.3.2 Upgrading From The Mixin Framework</h2>
+<h2 id="unitTestingCommonFunctionality">15.3.2 Common Functionality</h2>
+
+<div class='contribute-btn'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/testing/unitTesting/unitTestingCommonFunctionality.adoc"'>
+        <i class='fa fa-pencil-square-o'></i> Improve this doc
+    </button>
+</div>
+
+
+<div class="paragraph">
+<p>By implementing Grails Testing Support traits, unit tests inherit functionality that make writing tests concise and simple.</p>
+</div>
+<div class="paragraph">
+<p>The following functionality is available to all tests</p>
+</div>
+<div class="sect2">
+<h3 id="_modifying_the_application_context">Modifying the Application Context</h3>
+<div class="paragraph">
+<p>Any modifications to the context will be specific to that test class. A new context is created for each test class. Artifacts under test are subjected to dependency injection just like they are in the running application. The unit testing environment does not spin up the entire Spring application context with all of the beans that would normally be configured in the running application. Unit tests may register any beans necessary to carry out the test in a number of different ways.</p>
+</div>
+<div class="sect3">
+<h4 id="_beans">beans</h4>
+<div class="paragraph">
+<p>To provide or replace beans in the context, declare them in a <code>beans</code> property with the <a href="spring.html#springdslAdditional"><code>beans</code> DSL</a>, as an application class or a plugin does:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="type">class</span> <span class="class">ReportServiceSpec</span> <span class="directive">extends</span> Specification <span class="directive">implements</span> ServiceUnitTest&lt;ReportService&gt; {
+
+    <span class="keyword">def</span> beans = {
+        bean(SomeHelper)
+
+        bean(<span class="string"><span class="delimiter">'</span><span class="content">reportCache</span><span class="delimiter">'</span></span>, ReportCache) { SomeHelper someHelper -&gt;
+        }
+    }
+
+    <span class="type">void</span> <span class="string"><span class="delimiter">&quot;</span><span class="content">the report uses the cache</span><span class="delimiter">&quot;</span></span>() {
+        <span class="key">expect</span>:
+        service.reportCache.helper <span class="keyword">instanceof</span> SomeHelper
+    }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The block is compiled into a static nested configuration class, <code>BeansConfiguration</code>, which the test&#8217;s context registers as it does any nested configuration class (see below). No annotation is needed. A <code>beans</code> block in a base test applies to the tests that extend it.</p>
+</div>
+<div class="paragraph">
+<p>A bean body cannot use the test&#8217;s own fields or methods: the beans are created before any instance of the test exists. Declare what a bean depends on as a closure parameter instead, as <code>reportCache</code> does above. For the same reason the block cannot be <code>@Shared</code>, and would gain nothing from it: the beans are created once for the test class.</p>
+</div>
+<div class="paragraph">
+<p>A bean the block declares replaces a bean of the same name that would give way to an application&#8217;s: the context&#8217;s own stand-ins for framework beans, such as <code>messageSource</code>, and framework beans declared <code>@ConditionalOnMissingBean</code>. It does not replace a framework configuration&#8217;s unconditional bean, such as <code>codecLookup</code>, or a bean an included plugin registers (see <a href="#_spring_configuration_from_plugins">Spring configuration from plugins</a> below), even under the name of one of those stand-ins: the <code>core</code> plugin, which is included by default, registers <code>proxyHandler</code>. Those win, as they win over an application&#8217;s <code>@Bean</code>. To replace one of them, use <code>beanRegistrar</code>, which is applied last.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_beanregistrar">beanRegistrar</h4>
+<div class="paragraph">
+<p>For registration that needs more than the DSL, override the <code>beanRegistrar</code> method and return a Spring Framework <a href="https://docs.spring.io/spring-framework/docs/7.0.12/javadoc-api/org/springframework/beans/factory/BeanRegistrar.html">BeanRegistrar</a> — the same hook plugins and applications use to register beans. <code>BeanRegistrar</code> is a functional interface, so a closure coerced with <code>as BeanRegistrar</code> is all that is required.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">import</span> <span class="include">org.springframework.beans.factory.BeanRegistrar</span>
+<span class="keyword">import</span> <span class="include">org.springframework.beans.factory.BeanRegistry</span>
+<span class="keyword">import</span> <span class="include">org.springframework.core.env.Environment</span>
+
+BeanRegistrar beanRegistrar() {
+    <span class="keyword">return</span> { BeanRegistry registry, Environment environment -&gt;
+        registry.registerBean(<span class="string"><span class="delimiter">'</span><span class="content">someService</span><span class="delimiter">'</span></span>, SomeService)
+        registry.registerBean(<span class="string"><span class="delimiter">'</span><span class="content">reportCache</span><span class="delimiter">'</span></span>, ReportCache) { spec -&gt;
+            spec.supplier { context -&gt; <span class="keyword">new</span> ReportCache(context.bean(<span class="string"><span class="delimiter">'</span><span class="content">someService</span><span class="delimiter">'</span></span>, SomeService)) }
+        }
+    } <span class="keyword">as</span> BeanRegistrar
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The registrar is applied at the point an application&#8217;s is at boot: after the deprecated <code>doWithSpring</code> below, so a registrar bean wins a name conflict with it.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_configuration_classes">Configuration classes</h4>
+<div class="paragraph">
+<p>A test&#8217;s static nested classes annotated <code>@Configuration</code> are registered in its context, as are those of any test it extends — the convention Spring&#8217;s own test support follows. They are registered ahead of the framework&#8217;s auto-configurations, as an application&#8217;s own configuration is, so an auto-configuration guarded by <code>@ConditionalOnMissingBean</code> backs off from the beans they declare. The class a <code>beans</code> block compiles to is one of them.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">import</span> <span class="include">org.springframework.context.annotation.Bean</span>
+<span class="keyword">import</span> <span class="include">org.springframework.context.annotation.Configuration</span>
+
+<span class="type">class</span> <span class="class">ReportServiceSpec</span> <span class="directive">extends</span> Specification <span class="directive">implements</span> ServiceUnitTest&lt;ReportService&gt; {
+
+    <span class="annotation">@Configuration</span>
+    <span class="directive">static</span> <span class="type">class</span> <span class="class">ReportingConfiguration</span> {
+
+        <span class="annotation">@Bean</span>
+        ReportCache reportCache(SomeHelper someHelper) {
+            <span class="keyword">new</span> ReportCache(someHelper)
+        }
+    }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>To register classes other than the nested ones, override <code>getConfigurationClasses</code> and return them; the nested classes, the one a <code>beans</code> block compiles to included, are then not registered unless the returned set includes them.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="predefined-type">Set</span>&lt;<span class="predefined-type">Class</span>&lt;?&gt;&gt; getConfigurationClasses() {
+    [ReportingConfiguration] <span class="keyword">as</span> <span class="predefined-type">Set</span>&lt;<span class="predefined-type">Class</span>&lt;?&gt;&gt;
+}</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_using_more_than_one">Using more than one</h4>
+<div class="paragraph">
+<p>A test may use more than one of these. For a name declared by more than one, the one applied last wins: <code>beanRegistrar</code>, then <code>doWithSpring</code>, then the <code>beans</code> block, then a hand-written nested configuration class.</p>
+</div>
+<div class="paragraph">
+<p>A condition on one of the test&#8217;s beans, such as <code>.conditionalOnMissingBean()</code> in the block or <code>@ConditionalOnMissingBean</code> on a nested class&#8217;s method, is evaluated while the test&#8217;s configuration is read. It sees what an application&#8217;s configuration would see at that point: the <code>doWithSpring</code> and <code>beanRegistrar</code> beans of included plugins, which are registered first, and those of the test&#8217;s configuration classes read before it. It does not see the beans <code>doWithSpring</code> or <code>beanRegistrar</code> register, which come afterwards, as an application&#8217;s own <code>doWithSpring</code> and <code>beanRegistrar</code> do.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_dowithspring">doWithSpring</h4>
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="Warning"></i>
+</td>
+<td class="content">
+<code>doWithSpring</code> is deprecated in Grails 8, as it is on plugins and applications. It keeps working, but the bean builder DSL receives no fixes for new issues — prefer a <code>beans</code> block, <code>beanRegistrar</code> or a configuration class.
+</td>
+</tr>
+</table>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy">Closure doWithSpring() {{ -&gt;
+    someService(SomeService)
+}}</code></pre>
+</div>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+The syntax available in this closure is the same syntax that may be used in <code>grails-app/conf/spring/resources.groovy</code> for defining bean definitions.
+</td>
+</tr>
+</table>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_resources_groovy">resources.groovy</h4>
+<div class="paragraph">
+<p>If you want your application&#8217;s resources file to be loaded into the context, override the <code>loadExternalBeans</code> method.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="type">boolean</span> loadExternalBeans() {
+    <span class="predefined-constant">true</span>
+}</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_spring_configuration_from_plugins">Spring configuration from plugins</h4>
+<div class="paragraph">
+<p>If you would like the beans of any loaded plugins to be registered for your tests, override the <code>getIncludePlugins</code> method and return a list of strings representing the plugin names. An included plugin contributes its <code>doWithSpring</code> and <code>beanRegistrar</code> beans and the beans its <code>beans</code> block declares.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="predefined-type">Set</span>&lt;<span class="predefined-type">String</span>&gt; getIncludePlugins() {
+    [<span class="string"><span class="delimiter">&quot;</span><span class="content">springSecurityCore</span><span class="delimiter">&quot;</span></span>].toSet()
+}</code></pre>
+</div>
+</div>
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="Warning"></i>
+</td>
+<td class="content">
+If you override this method, the default plugins will not be included. The default plugins are <code>core</code> and <code>eventBus</code>. If you want to add a plugin in addition to the defaults, add the defaults to your list.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>An included plugin&#8217;s <code>doWithSpring</code> and <code>beanRegistrar</code> beans are registered before the test&#8217;s configuration is read, as an application&#8217;s early phase registers them, and after the test&#8217;s <code>doWithConfig</code> is applied. So a <code>@ConditionalOnMissingBean</code> bean backs off from them, whether it is the framework&#8217;s, the plugin&#8217;s own (from its <code>beans</code> block) or the test&#8217;s. A bean the test&#8217;s <code>doWithSpring</code> or <code>beanRegistrar</code> registers under the same name replaces one, as an application&#8217;s does.</p>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+The framework&#8217;s own auto-configurations are registered whichever plugins are included.
+</td>
+</tr>
+</table>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_other_spring_configuration">Other Spring configuration</h4>
+<div class="paragraph">
+<p>At any time during your tests, you can also directly call the <code>defineBeans</code> method. The <code>defineBeans</code> method can take a closure, a <code>BeanRegistrar</code>, or an instance of a plugin.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="type">void</span> <span class="string"><span class="delimiter">&quot;</span><span class="content">test the bean is available to the context</span><span class="delimiter">&quot;</span></span>() {
+    <span class="key">given</span>:
+    defineBeans {
+        someInteger(<span class="predefined-type">Integer</span>, <span class="integer">2</span>)
+    }
+
+    <span class="key">expect</span>:
+    applicationContext.getBean(<span class="string"><span class="delimiter">'</span><span class="content">someInteger</span><span class="delimiter">'</span></span>) == <span class="integer">2</span>
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>If you pass a plugin instance to the method, its <code>doWithSpring</code> and <code>beanRegistrar</code> are applied. Its <code>beans</code> block is not: that compiles to an auto-configuration, which is registered before the context starts, so include the plugin through <code>getIncludePlugins</code> for those beans.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="type">void</span> testSomething() {
+    <span class="key">given</span>:
+    defineBeans(<span class="keyword">new</span> MyCustomPlugin())
+
+    <span class="key">expect</span>:
+    applicationContext.containsBean(<span class="string"><span class="delimiter">'</span><span class="content">someBeanAddedByBeanRegistrar</span><span class="delimiter">'</span></span>)
+}</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_autowiring_the_test">Autowiring The Test</h4>
+<div class="paragraph">
+<p>It is possible to set up the test class itself for autowiring. Simply implement the <a href="../api/grails/testing/spring/AutowiredTest.html"><code>AutowiredTest</code></a> trait, and beans will be injected into the test class.</p>
+</div>
+<div class="paragraph">
+<p>For Example:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">import</span> <span class="include">grails.testing.spring.AutowiredTest</span>
+<span class="keyword">import</span> <span class="include">spock.lang.Specification</span>
+
+<span class="type">class</span> <span class="class">AutowiredTestSpec</span> <span class="directive">extends</span> Specification <span class="directive">implements</span> AutowiredTest {
+
+    Closure doWithSpring() {{ -&gt;
+        helperService HelperService
+    }}
+
+    HelperService helperService
+
+    <span class="type">void</span> setup() {
+        <span class="keyword">assert</span> helperService != <span class="predefined-constant">null</span>
+    }
+
+    <span class="type">void</span> <span class="string"><span class="delimiter">'</span><span class="content">some test method</span><span class="delimiter">'</span></span>() {
+        <span class="key">expect</span>:
+        helperService != <span class="predefined-constant">null</span>
+    }
+
+    <span class="type">void</span> <span class="string"><span class="delimiter">'</span><span class="content">some other test method</span><span class="delimiter">'</span></span>() {
+        <span class="key">expect</span>:
+        helperService != <span class="predefined-constant">null</span>
+    }
+}</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_manipulating_configuration">Manipulating Configuration</h3>
+<div class="paragraph">
+<p>To change configuration for the context of your test class, override the <code>doWithConfig</code> method.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy">Closure doWithConfig() {{ config -&gt;
+    config[<span class="string"><span class="delimiter">'</span><span class="content">foo.bar</span><span class="delimiter">'</span></span>] = <span class="string"><span class="delimiter">&quot;</span><span class="content">x</span><span class="delimiter">&quot;</span></span>
+}}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>What it sets also reaches the Spring <code>Environment</code> before the context&#8217;s configuration is read, so a property condition sees it, as it would the same value in <code>application.yml</code>: <code>.conditionalOnProperty(&#8230;&#8203;)</code> in the test&#8217;s or an included plugin&#8217;s <code>beans</code> block, and <code>@ConditionalOnProperty</code> on the framework&#8217;s auto-configurations.</p>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+A test only needs to implement the <a href="../api/org/grails/testing/GrailsUnitTest.html"><code>GrailsUnitTest</code></a> trait to get the above functionality. All of the other testing traits extend <code>GrailsUnitTest</code>, so implementing it directly is uncommon.
+</td>
+</tr>
+</table>
+</div>
+</div>
+
+
+<h2 id="upgradingMixin">15.3.3 Upgrading From The Mixin Framework</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/testing/unitTesting/upgradingMixin.adoc"'>
@@ -836,7 +1149,7 @@ The dependencies are only required to implement unit tests for Grails Artifacts.
 </div>
 
 <a name="12.1.1 Unit Testing Controllers"><!-- Legacy link --></a>
-<h2 id="unitTestingControllers">15.3.3 Unit Testing Controllers</h2>
+<h2 id="unitTestingControllers">15.3.4 Unit Testing Controllers</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/testing/unitTesting/unitTestingControllers.adoc"'>
@@ -971,7 +1284,7 @@ In an effort to make testing controllers that render JSON views easy, a change w
 </div>
 
 
-<h2 id="unitTestingDomainClasses">15.3.4 Unit Testing Domain Classes</h2>
+<h2 id="unitTestingDomainClasses">15.3.5 Unit Testing Domain Classes</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/testing/unitTesting/unitTestingDomainClasses.adoc"'>
@@ -1160,7 +1473,7 @@ test. Verify the generator itself with an integration test against the real data
 </div>
 
 
-<h2 id="unitTestingServices">15.3.5 Unit Testing Services</h2>
+<h2 id="unitTestingServices">15.3.6 Unit Testing Services</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/testing/unitTesting/unitTestingServices.adoc"'>
@@ -1209,7 +1522,7 @@ be automatically created for the Service class under test.</p>
 </div>
 
 <a name="12.1.2 Unit Testing Tag Libraries"><!-- Legacy link --></a>
-<h2 id="unitTestingTagLibraries">15.3.6 Unit Testing Tag Libraries</h2>
+<h2 id="unitTestingTagLibraries">15.3.7 Unit Testing Tag Libraries</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/testing/unitTesting/unitTestingTagLibraries.adoc"'>
@@ -1484,7 +1797,7 @@ implement <code>TagLibUnitTest</code> handle this automatically, but tests that 
 </div>
 
 
-<h2 id="unitTestingInterceptors">15.3.7 Unit Testing Interceptors</h2>
+<h2 id="unitTestingInterceptors">15.3.8 Unit Testing Interceptors</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/testing/unitTesting/unitTestingInterceptors.adoc"'>
@@ -1579,7 +1892,7 @@ be automatically created for the Interceptor class under test.</p>
 </div>
 
 
-<h2 id="unitTestingUrlMappings">15.3.8 Unit Testing Url Mappings</h2>
+<h2 id="unitTestingUrlMappings">15.3.9 Unit Testing Url Mappings</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/testing/unitTesting/unitTestingUrlMappings.adoc"'>
@@ -1908,7 +2221,7 @@ When calling <code>verifyUrlMapping</code>, then reverse mapping will only be ch
 </div>
 
 
-<h2 id="annotations">15.3.9 Annotations</h2>
+<h2 id="annotations">15.3.10 Annotations</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/testing/unitTesting/annotations.adoc"'>
@@ -2113,7 +2426,7 @@ dependency injected values during setup as shown below.</p>
 </div>
 
 
-<h2 id="usefulProperties">15.3.10 Useful Properties</h2>
+<h2 id="usefulProperties">15.3.11 Useful Properties</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/apache/grails-core/edit/8.0.x/grails-doc/src/en/guide/testing/unitTesting/usefulProperties.adoc"'>
@@ -2357,7 +2670,7 @@ Data will persist to the database and will need to be cleaned up manually if <co
 <div class="sect3">
 <h4 id="_using_springs_rollback_annotation">Using Spring&#8217;s Rollback annotation</h4>
 <div class="paragraph">
-<p>Another transactional approach could be to use Spring&#8217;s <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/test/annotation/Rollback.html">@Rollback</a> instead.</p>
+<p>Another transactional approach could be to use Spring&#8217;s <a href="https://docs.spring.io/spring-framework/docs/7.0.12/javadoc-api/org/springframework/test/annotation/Rollback.html">@Rollback</a> instead.</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -2397,7 +2710,7 @@ This has the downside that you cannot implement it differently for different cas
 <div class="sect3">
 <h4 id="_dirtiescontext">DirtiesContext</h4>
 <div class="paragraph">
-<p>If you do have a series of tests that will share state you can remove the <code>Rollback</code> and the last test in the suite should feature the <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/test/annotation/DirtiesContext.html">DirtiesContext</a> annotation which will shutdown the environment and restart it fresh (note that this will have an impact on test run times).</p>
+<p>If you do have a series of tests that will share state you can remove the <code>Rollback</code> and the last test in the suite should feature the <a href="https://docs.spring.io/spring-framework/docs/7.0.12/javadoc-api/org/springframework/test/annotation/DirtiesContext.html">DirtiesContext</a> annotation which will shutdown the environment and restart it fresh (note that this will have an impact on test run times).</p>
 </div>
 </div>
 <div class="sect3">
@@ -3024,7 +3337,7 @@ httpPost(<span class="string"><span class="delimiter">'</span><span class="conte
 <div class="sect3">
 <h4 id="_autowiring">Autowiring</h4>
 <div class="paragraph">
-<p>To obtain a reference to a bean you can use the <a href="https://docs.spring.io/spring-framework/docs/7.0.11/javadoc-api/org/springframework/beans/factory/annotation/Autowired.html">Autowired</a> annotation. For example:</p>
+<p>To obtain a reference to a bean you can use the <a href="https://docs.spring.io/spring-framework/docs/7.0.12/javadoc-api/org/springframework/beans/factory/annotation/Autowired.html">Autowired</a> annotation. For example:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -4383,16 +4696,10 @@ testImplementation "de.flapdoodle.embed:de.flapdoodle.embed.mongo:4.33.0"</code>
                             <div class="menu-item"><a href="../ref/Plug-ins/i18n.html">i18n</a>
                             </div>
                             
-                            <div class="menu-item"><a href="../ref/Plug-ins/logging.html">logging</a>
-                            </div>
-                            
                             <div class="menu-item"><a href="../ref/Plug-ins/scaffolding.html">scaffolding</a>
                             </div>
                             
                             <div class="menu-item"><a href="../ref/Plug-ins/services.html">services</a>
-                            </div>
-                            
-                            <div class="menu-item"><a href="../ref/Plug-ins/servlets.html">servlets</a>
                             </div>
                             
                             </div>
