@@ -2,7 +2,7 @@
                       "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
 <head>
-    <title>18 Security 8.1.0</title>
+    <title>18 Security 8.1.1</title>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <link rel="stylesheet" href="../css/main.css" type="text/css" media="screen, print" title="Style" charset="utf-8"/>
     <link rel="stylesheet" href="../css/pdf.css" type="text/css" media="print" title="PDF" charset="utf-8"/>
@@ -184,7 +184,7 @@ Companies deploy assistants like this [](https://kapa.ai) on docs via [website w
                 <div class="project">
                     <h1>18 Security</h1>
 
-                    <p><strong>Version:</strong> 8.1.0</p>
+                    <p><strong>Version:</strong> 8.1.1</p>
                 </div>
 
                 
@@ -688,6 +688,38 @@ If an application, another filter, or Spring Security has already set one of the
 </div>
 </div>
 <div class="sect3">
+<h4 id="_nosql_operator_injection">NoSQL operator injection</h4>
+<div class="paragraph">
+<p>MongoDB evaluates a query value that is a document with <code>$</code>-prefixed keys as an operator expression rather than as a literal value. For example <code>{token: {$ne: "x"}}</code> matches every document whose <code>token</code> is not <code>"x"</code>. Grails builds nested maps from dotted request parameter names, so a request such as <code>?token.$ne=x</code> makes <code>params.token</code> the map <code>['$ne': 'x']</code> rather than a string.</p>
+</div>
+<div class="paragraph">
+<p>GORM for MongoDB refuses to send such a map as a query value. When a <code>Map</code> passed as a criterion value (through <code>findWhere</code>, <code>findAllWhere</code>, a criteria query, the <code>where</code> DSL, or a dynamic finder, including criteria on enum and other custom-typed properties) contains a key beginning with <code>$</code> at any level, the query throws <code>InvalidDataAccessResourceUsageException</code> instead of executing. A map without such keys is sent as a literal subdocument comparison, which is how MongoDB matches an exact value, so ordinary queries on <code>Map</code> properties, dotted paths and array elements are unaffected. Geospatial criteria such as <code>near</code> and <code>geoWithin</code> take shape documents by design and are not subject to this check.</p>
+</div>
+<div class="paragraph">
+<p>This protection only covers the GORM query APIs. The native <code>find(Bson)</code> and <code>collection</code> APIs pass the filter you construct straight to MongoDB and are the right place to write deliberate operator queries.</p>
+</div>
+<div class="paragraph">
+<p>Even with this protection in place, do not pass untyped request parameters straight into a lookup that doubles as an authentication or authorization decision. Read them with a typed accessor, or bind them to a command object with a <code>String</code> property so that a malformed request fails validation:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">def</span> <span class="function">safe</span>() {
+    <span class="predefined-type">String</span> token = params.getString(<span class="string"><span class="delimiter">'</span><span class="content">token</span><span class="delimiter">'</span></span>)   <i class="conum" data-value="1"></i><b>(1)</b>
+    <span class="keyword">def</span> apiKey = ApiKey.findWhere(<span class="key">token</span>: token)
+    ...
+}</code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td><code>getString</code> returns the string form of whatever the parameter holds. A nested map such as the one produced by <code>?token.$ne=x</code> becomes a string that cannot match a stored token, so the lookup returns nothing.</td>
+</tr>
+</table>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_phishing">Phishing</h4>
 <div class="paragraph">
 <p>This really a public relations issue in terms of avoiding hijacking of your branding and a declared communication policy with your customers. Customers need to know how to identify valid emails.</p>
@@ -724,6 +756,15 @@ If an application, another filter, or Spring Security has already set one of the
 </div>
 </div>
 <div class="sect3">
+<h4 id="_layout_and_view_names">Layout and view names</h4>
+<div class="paragraph">
+<p>A layout name, given with <code>&lt;meta name="layout"&gt;</code>, the <code>layout</code> argument of <code>render</code> or <code>&lt;g:applyLayout&gt;</code>, and a view or template name given to <code>render</code> or <code>&lt;g:render&gt;</code> name a GSP file. Don&#8217;t take them from a request: such a name can name any GSP the application can find, in <code>grails-app/views</code> or at the root of the application, so a name chosen by whoever sends the request renders a page the application did not mean to show, with the page&#8217;s model. Map a value from a request to one of a fixed set of names instead.</p>
+</div>
+<div class="paragraph">
+<p>Before Grails 7.0.18, 7.1.8 and 8.0.1 such a name could also reach above the directory it is looked up in with <code>..</code> segments, written as they are or, in a view or template name, percent-encoded as <code>%2e%2e</code>, and so could a SiteMesh 3 layout name (<code>grails-sitemesh3</code>) before Grails 7.2.5 and 8.0.1. Where GSPs are loaded from the file system, in development, when <code>grails.gsp.view.dir</code> is set, or in a WAR with GSP reloading enabled, such a name rendered a <code>.gsp</code> file from elsewhere on disk, and so ran its code. A view or template name that started with <code>/WEB-INF</code> or <code>/grails-app/views/</code> followed by a resource location such as <code>file:</code> or <code>classpath:</code> rendered a <code>.gsp</code> file from that location wherever GSPs are loaded from, a packaged application included. A JSON or markup view name given to <code>render</code> could likewise reach above <code>grails-app/views</code> in development and render a <code>.gson</code> or <code>.gml</code> file from elsewhere on disk. Grails 7.0.18, 7.1.8, 7.2.5 and 8.0.1 resolve no layout name that reaches above <code>grails-app/views</code>, no view or template name that reaches outside the directory it is looked up in or that contains <code>%</code>, and no JSON or markup view name that reaches above its views directory.</p>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_denial_of_service">Denial of service</h4>
 <div class="paragraph">
 <p>Load balancers and other appliances are more likely to be useful here, but there are also issues relating to excessive queries for example where a link is created by an attacker to set the maximum value of a result set so that a query could exceed the memory limits of the server or slow the system down. The solution here is to always sanitize request parameters before passing them to dynamic finders or other GORM query methods:</p>
@@ -734,6 +775,27 @@ If an application, another filter, or Spring Security has already set one of the
 <span class="keyword">def</span> safeMax = <span class="predefined-type">Math</span>.min(params.max?.toInteger() ?: limit, limit) <span class="comment">// limit to 100 results</span>
 <span class="keyword">return</span> <span class="predefined-type">Book</span>.list(<span class="key">max</span>:safeMax)</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>Request bodies are another source. Grails' JSON parsing, which <code>request.JSON</code> and <code>JSON.parse</code> use, converts an unquoted value to a number only when it has at most 1,000 characters, because converting a longer one takes time that grows with the square of its length: a body with a number of 400,000 digits would hold a request thread for about two seconds. Earlier versions of Grails converted values of any length (CVE-2026-138230). The limit applies to that parsing, not to a conversion of the value afterwards, so an application that converts a value from a request to a <code>BigDecimal</code> or a <code>BigInteger</code> itself should limit its length first. Also limit the size of request bodies in the server or a proxy in front of it, since not every parser an application uses bounds its input.</p>
+</div>
+<div class="paragraph">
+<p>A number in a request body can also hold a request thread. Data binding binds a <code>BigDecimal</code>, and looks up a domain class instance by one, only when its scale is at most 1,000 either way, because converting one with a larger scale to an <code>Integer</code>, a <code>Long</code> or a <code>BigInteger</code>, or rounding it to the scale of a <code>scale</code> constraint, takes time that grows faster than the scale: the JSON body <code>{"quantity": 1e-99999999}</code> would hold a request thread for minutes. Earlier versions of Grails bound such numbers (CVE-2026-138232). Arithmetic on a <code>BigDecimal</code> that an application reads from a request in another way, or from another source, has the same cost, so bound the scale of such values as well.</p>
+</div>
+<div class="paragraph">
+<p>Request parameters can also hold a request thread. Data binding converts a text to a <code>BigDecimal</code>, a <code>BigInteger</code> or a <code>Number</code>, alone or as an element of an array or a list, only when it has at most 1,000 characters, because converting a longer one takes time that grows with the square of its length: a form field of 400,000 digits bound to a <code>BigDecimal</code> property would hold a request thread for about two and a half seconds, and Tomcat accepts forms of up to 2 MB by default. Earlier versions of Grails converted texts of any length (CVE-2026-138316).</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="encryptedTokens">Tokens that are encrypted but not signed</h4>
+<div class="paragraph">
+<p>Encryption keeps the content of a token secret, but it does not show who made the token. With public-key encryption, anyone who has the public key can make a token that decrypts correctly, and a public key is not kept secret like a private key. A token that grants access must therefore carry a signature that only the application can make, and the application must verify the signature before it uses anything from the token.</p>
+</div>
+<div class="paragraph">
+<p>With <code>grails.plugin.springsecurity.rest.token.storage.jwt.useEncryptedJwt</code> enabled, the Spring Security REST plugin signs the claims with the RSA private key before it encrypts them with the public key, and rejects an encrypted JWT that does not hold a JWT signed with that private key.</p>
+</div>
+<div class="paragraph">
+<p>Earlier versions of the plugin, including those released before it became part of Grails, only encrypted the claims, and accepted any JWT that decrypted with the private key. Anyone who had the public key could therefore make an access token for any username with any roles, or a refresh token that the plugin exchanged for an access token of an existing user. The plugin also deserialized the Java object in the <code>principal</code> claim of such a token, so a token could make the application deserialize an object of the sender&#8217;s choosing, which can run code when a suitable class is on the classpath. Applications that use signed JWTs, the default, were not affected.</p>
 </div>
 </div>
 <div class="sect3">
@@ -749,6 +811,43 @@ If an application, another filter, or Spring Security has already set one of the
 </div>
 <div class="paragraph">
 <p>You must assume that every unprotected URL is publicly accessible one way or another.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_tenant_isolation">Tenant isolation</h4>
+<div class="paragraph">
+<p>With <code>DISCRIMINATOR</code> multi-tenancy, the tenants of an application share its tables, and GORM keeps them apart. A query returns only the instances of the current tenant, a collection of a multi-tenant entity holds only those instances, and a saved instance gets the current tenant&#8217;s id. Only code inside <code>Tenants.withoutId</code>, or in a method annotated with <code>@WithoutTenant</code>, runs without a tenant and works with the data of every tenant.</p>
+</div>
+<div class="paragraph">
+<p>Earlier versions had several ways past this isolation, which are now closed:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>GORM treated a tenant id equal to <code>default</code>, the name of the default connection source, as running without a tenant, also when a <code>TenantResolver</code> returned it. GORM for Hibernate then returned the instances of every tenant, and a saved instance could keep a tenant id that was set on it, for example by data binding, so it was written into another tenant or moved there. With a numeric tenant id, GORM for MongoDB, GORM for Neo4j and the in-memory datastore read and wrote the tenant <code>0</code> instead. Request input can lead a resolver to that value. <code>SubDomainTenantResolver</code> returns it for a host name without a dot and for the host <code>default.example.com</code>, and a resolver that returns a name users choose, such as an organization identifier, returns it for an organization named <code>default</code>.</p>
+</li>
+<li>
+<p>When the resolver returned <code>null</code>, as one that reads the tenant from the logged-in user does for an anonymous request, GORM for MongoDB, GORM for Neo4j and the in-memory datastore returned the instances of every tenant, and a saved instance kept a tenant id that was set on it.</p>
+</li>
+<li>
+<p>GORM for Hibernate did not restrict every way Hibernate loads instances. A collection of a multi-tenant entity could hold the instances of every tenant when it was loaded lazily or fetched by join, and <code>load</code> and <code>proxy</code> returned an instance of another tenant.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Tenant isolation keeps the data of tenants apart, but it doesn&#8217;t decide which tenant a request acts for. The <code>TenantResolver</code> does. <code>SubDomainTenantResolver</code>, <code>HttpHeaderTenantResolver</code> and <code>CookieTenantResolver</code> take the tenant from the request, so with them a client can choose any tenant. Where users belong to a tenant, resolve the tenant from the authenticated user, or check that the user belongs to the resolved tenant, for example in an interceptor.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_redirects_that_carry_a_token">Redirects that carry a token</h4>
+<div class="paragraph">
+<p>A redirect to a URL taken from the request is most dangerous when the redirect carries a credential. The OAuth login of the Spring Security REST plugin ends with a redirect to the frontend application, with the user&#8217;s new access token appended to the URL. Whoever receives that URL can call the application&#8217;s REST API as the user.</p>
+</div>
+<div class="paragraph">
+<p>The plugin therefore uses the <code>callback</code> parameter of <code>/oauth/authenticate/&lt;provider&gt;</code> only for the origins listed in <code>grails.plugin.springsecurity.rest.oauth.allowedCallbackOrigins</code>, and otherwise redirects to the configured <code>frontendCallbackUrl</code>. List only the origins of your own frontend applications. Every page of a listed origin can receive the token, and a page there that redirects on to a URL taken from the request passes it on.</p>
+</div>
+<div class="paragraph">
+<p>Earlier versions of the plugin, released from the separate Grails Spring Security repository as <code>grails-spring-security-rest</code> 7.0.0-M4 to 7.0.2 and 8.0.0-M1, redirected to any URL in the <code>callback</code> parameter. A link to <code>/oauth/authenticate/&lt;provider&gt;</code> with the URL of another site sent the token of a user who followed it and completed the provider login to that site. The provider login often completes without a prompt when the user is already signed in there. In the versions that are part of Grails, the parameter failed with an error before the URL was stored, until the origin check was added.</p>
 </div>
 </div>
 
@@ -1521,7 +1620,7 @@ These plugins were previously developed and released independently from the <a h
 </div>
 </li>
 <li>
-<p>The Spring Security Core Plugin 8.1.0 is now installed and integrated into your Grails project.</p>
+<p>The Spring Security Core Plugin 8.1.1 is now installed and integrated into your Grails project.</p>
 </li>
 <li>
 <p>You can start using the plugin&#8217;s features and commands in your application.</p>
@@ -4800,7 +4899,7 @@ grails.plugin.springsecurity.digest.realmName = <span class="string"><span class
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">x509.continueFilterChainOnUnsuccessfulAuthentication</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Whether to proceed when an authentication attempt fails to allow other authentication mechanisms to process the request</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether to proceed when an authentication attempt fails to allow other authentication mechanisms to process the request. When <code>true</code>, a request without a usable certificate that needs authentication is sent to the login form like any other; when <code>false</code>, a request without a certificate that needs authentication gets a 403 response instead of the login form, and a certificate that fails authentication makes the request fail with an error. Form login remains available in both cases</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">x509.subjectDnRegex</p></td>
@@ -10590,7 +10689,7 @@ a warning at startup so the trade-off is visible:</p>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy">dependencies {
    ...
-   implementation 'org.apache.grails:grails-spring-security-ldap:8.1.0'
+   implementation 'org.apache.grails:grails-spring-security-ldap:8.1.1'
 }</code></pre>
 </div>
 </div>
@@ -10601,8 +10700,8 @@ a warning at startup so the trade-off is visible:</p>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy">dependencies {
     ...
-    implementation "org.apache.grails:grails-spring-security:8.1.0"
-    implementation "org.apache.grails:grails-spring-security-ldap:8.1.0"
+    implementation "org.apache.grails:grails-spring-security:8.1.1"
+    implementation "org.apache.grails:grails-spring-security-ldap:8.1.1"
 }</code></pre>
 </div>
 </div>
@@ -11970,7 +12069,7 @@ look at the [new chapter in the documentation|guide:tokenValidation].</p>
 
     <span class="comment">//Other dependencies</span>
 
-    implementation <span class="string"><span class="delimiter">&quot;</span><span class="content">org.apache.grails:grails-spring-security-rest:8.1.0</span><span class="delimiter">&quot;</span></span>
+    implementation <span class="string"><span class="delimiter">&quot;</span><span class="content">org.apache.grails:grails-spring-security-rest:8.1.1</span><span class="delimiter">&quot;</span></span>
 
 }</code></pre>
 </div>
@@ -11982,7 +12081,7 @@ artifact. For instance, for Memcached:</p>
 <div class="listingblock">
 <div class="title"><code>build.gradle</code></div>
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy">ext.springSecurityRestVersion = <span class="string"><span class="delimiter">'</span><span class="content">8.1.0</span><span class="delimiter">'</span></span>
+<pre class="CodeRay highlight"><code data-lang="groovy">ext.springSecurityRestVersion = <span class="string"><span class="delimiter">'</span><span class="content">8.1.1</span><span class="delimiter">'</span></span>
 
 dependencies {
 
@@ -12019,7 +12118,7 @@ used. Every submodule of the above list will automatically configure the token s
 </div>
 <div class="paragraph">
 <p>If you want your own token storage system, you need to implement
-<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/storage/TokenStorageService.html">TokenStorageService</a>
+<a href="https://grails.apache.org/docs/8.1.1/api/grails/plugin/springsecurity/rest/token/storage/TokenStorageService.html">TokenStorageService</a>
 and register it in <code>resources.groovy</code> as <code>tokenStorageService</code>.</p>
 </div>
 </div>
@@ -12203,7 +12302,7 @@ grails.plugin.springsecurity.onRestTokenCreationEvent = { e, appCtx -&gt;
 that you need.</p>
 </div>
 <div class="paragraph">
-<p>The <a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/RestAuthenticationFilter.html">authentication filter</a>
+<p>The <a href="https://grails.apache.org/docs/8.1.1/api/grails/plugin/springsecurity/rest/RestAuthenticationFilter.html">authentication filter</a>
 uses the default <code>authenticationManager</code> bean, which in turn uses all the registered authentication
 providers. See the <a href="https://apache.github.io/grails-spring-security/latest/index.html#authenticationProviders">Spring Security Core guide</a>
 for more information about how to define your own providers. Note that you can easily plug any Spring Security sub-plugin
@@ -12337,7 +12436,7 @@ grails.plugin.springsecurity.rest.login.passwordPropertyName = <span class="stri
 </div>
 <div class="paragraph">
 <p>If your JSON request format is different, you can plug your own implementation by defining a class which extends
-<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/credentials/AbstractJsonPayloadCredentialsExtractor.html">AbstractJsonPayloadCredentialsExtractor</a>.
+<a href="https://grails.apache.org/docs/8.1.1/api/grails/plugin/springsecurity/rest/credentials/AbstractJsonPayloadCredentialsExtractor.html">AbstractJsonPayloadCredentialsExtractor</a>.
 The default implementation looks like this:</p>
 </div>
 <div class="listingblock">
@@ -12421,7 +12520,7 @@ The default implementation looks like this:</p>
 <div class="paragraph">
 <p>Logout is not possible when using JWT tokens (the default strategy), as no state is kept in the server. If
 you still want to have logout, you can provide your own implementation by creating a subclass of
-<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/storage/jwt/JwtTokenStorageService.html">JwtTokenStorageService</a>
+<a href="https://grails.apache.org/docs/8.1.1/api/grails/plugin/springsecurity/rest/token/storage/jwt/JwtTokenStorageService.html">JwtTokenStorageService</a>
 and overriding the methods <code>storeToken</code> and <code>removeToken</code>.</p>
 </div>
 <div class="paragraph">
@@ -12437,7 +12536,7 @@ on every access).</p>
 </table>
 </div>
 <div class="paragraph">
-<p>The <a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/RestLogoutFilter.html">logout filter</a>
+<p>The <a href="https://grails.apache.org/docs/8.1.1/api/grails/plugin/springsecurity/rest/RestLogoutFilter.html">logout filter</a>
 exposes an endpoint for deleting tokens. It will read the token from an HTTP header. If found, will delete it from the
 storage, sending a 200 response. Otherwise, it will send a 404 response.</p>
 </div>
@@ -12478,12 +12577,12 @@ more information about how this plugin uses JWT&#8217;s, check the <a href="#res
 <h4 id="_claims">Claims</h4>
 <div class="paragraph">
 <p>It is possible, to include additional claims in the JWT generated. To do so, you can plug one or more implementations of the interface
-<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/generation/jwt/CustomClaimProvider.html">CustomClaimProvider</a>,
+<a href="https://grails.apache.org/docs/8.1.1/api/grails/plugin/springsecurity/rest/token/generation/jwt/CustomClaimProvider.html">CustomClaimProvider</a>,
 and register them in Spring.</p>
 </div>
 <div class="paragraph">
 <p>The plugin comes prepackaged with a
-<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/generation/jwt/IssuerClaimProvider.html">IssuerClaimProvider</a>,
+<a href="https://grails.apache.org/docs/8.1.1/api/grails/plugin/springsecurity/rest/token/generation/jwt/IssuerClaimProvider.html">IssuerClaimProvider</a>,
 that sets the <code>iss</code> field of the JWT claim set, and which value is configurable using the following configuration property:
 <code>grails.plugin.springsecurity.rest.token.generation.jwt.issuer</code>.</p>
 </div>
@@ -12591,10 +12690,10 @@ and the signing / encryption algorithms are configurable, as long as they are su
 <div class="ulist">
 <ul>
 <li>
-<p><a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/generation/SecureRandomTokenGenerator.html">Using java.security.SecureRandom</a>.</p>
+<p><a href="https://grails.apache.org/docs/8.1.1/api/grails/plugin/springsecurity/rest/token/generation/SecureRandomTokenGenerator.html">Using java.security.SecureRandom</a>.</p>
 </li>
 <li>
-<p><a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/generation/UUIDTokenGenerator.html">Using java.util.UUID</a>.</p>
+<p><a href="https://grails.apache.org/docs/8.1.1/api/grails/plugin/springsecurity/rest/token/generation/UUIDTokenGenerator.html">Using java.util.UUID</a>.</p>
 </li>
 </ul>
 </div>
@@ -12630,13 +12729,13 @@ and the signing / encryption algorithms are configurable, as long as they are su
 <div class="paragraph">
 <p>That should be enough for most of the human beings. But if you still want to provide your own implementation,
 simply write a class implementing
-<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/generation/TokenGenerator.html">TokenGenerator</a>
+<a href="https://grails.apache.org/docs/8.1.1/api/grails/plugin/springsecurity/rest/token/generation/TokenGenerator.html">TokenGenerator</a>
 and wire it up in <code>resources.groovy</code> as <code>tokenGenerator</code>.</p>
 </div>
 <div class="paragraph">
 <p>The tokens are stored on the server using a <code>tokenStorageService</code> bean. The plugin comes with out-of-the-box support
 for JWT, Memcached, GORM and <a href="http://grails.org/plugin/cache">Grails Cache</a>, but you can use your own strategy implementing the
-<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/storage/TokenStorageService.html">TokenStorageService</a>
+<a href="https://grails.apache.org/docs/8.1.1/api/grails/plugin/springsecurity/rest/token/storage/TokenStorageService.html">TokenStorageService</a>
 interface.</p>
 </div>
 <div class="admonitionblock note">
@@ -12814,6 +12913,11 @@ pair for these tokens only: the plugin accepts any JWT that is signed with the p
 key, whatever issued it. With encrypted JWT&#8217;s enabled, the plugin accepts no signed JWT&#8217;s, and with signed JWT&#8217;s, it
 accepts no encrypted JWT&#8217;s. An encrypted JWT whose key is encrypted with <code>RSA1_5</code> is accepted only when
 <code>grails.plugin.springsecurity.rest.token.generation.jwt.jweAlgorithm</code> is <code>RSA1_5</code>.</p>
+</div>
+<div class="paragraph">
+<p>The signature is what shows that the plugin issued a token. The public key is not a secret, and anyone who has it can
+encrypt claims with it. Earlier versions of the plugin did not sign encrypted JWT&#8217;s, see
+<a href="#encryptedTokens">Tokens that are encrypted but not signed</a>.</p>
 </div>
 <div class="paragraph">
 <p>By default, RSA public/private keys are generated every time the application runs. This means that  generated tokens
@@ -13389,7 +13493,7 @@ the chapter about token validation first.</p>
 </div>
 <div class="paragraph">
 <p>If you want your own implementation, simply create a class implementing
-<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/rendering/AccessTokenJsonRenderer.html">AccessTokenJsonRenderer</a>
+<a href="https://grails.apache.org/docs/8.1.1/api/grails/plugin/springsecurity/rest/token/rendering/AccessTokenJsonRenderer.html">AccessTokenJsonRenderer</a>
 and wire it up in <code>resources.groovy</code> with name <code>accessTokenJsonRenderer</code>.</p>
 </div>
 <div class="admonitionblock note">
@@ -13489,7 +13593,7 @@ grails.plugin.springsecurity.rest.token.validation.headerName = <span class="str
 </div>
 <div class="paragraph">
 <p>If you still want to have full access and read the token from a different part of the request, you can implement a
-<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/token/reader/TokenReader.html">TokenReader</a>
+<a href="https://grails.apache.org/docs/8.1.1/api/grails/plugin/springsecurity/rest/token/reader/TokenReader.html">TokenReader</a>
 and register it in your <code>resources.groovy</code>  as <code>tokenReader</code>.</p>
 </div>
 <div class="admonitionblock note">
@@ -13776,10 +13880,15 @@ plugin ignores any other <code>callback</code> URL, and every <code>callback</co
 redirects to the <code>frontendCallbackUrl</code> instead.</p>
 </div>
 <div class="paragraph">
+<p>The <code>callback</code> URL receives the user&#8217;s access token, so list only the origins of your own frontend applications. Every
+page of a listed origin can receive the token, and a page there that redirects on to a URL taken from the request passes
+it on. See the security guide section on redirects that carry a token.</p>
+</div>
+<div class="paragraph">
 <p>Upon successful OAuth authorisation (after step 6.1 in the above diagram), an
-<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/oauth/OauthUser.html">OauthUser</a>
+<a href="https://grails.apache.org/docs/8.1.1/api/grails/plugin/springsecurity/rest/oauth/OauthUser.html">OauthUser</a>
 will be stored in the security context. This is done by a bean named <code>oauthUserDetailsService</code>. The
-<a href="https://grails.apache.org/docs/8.1.0/api/grails/plugin/springsecurity/rest/oauth/DefaultOauthUserDetailsService.html">default implementation</a>
+<a href="https://grails.apache.org/docs/8.1.1/api/grails/plugin/springsecurity/rest/oauth/DefaultOauthUserDetailsService.html">default implementation</a>
 delegates to the configured <code>userDetailsService</code> bean, passing the profile ID as the username:</p>
 </div>
 <div class="listingblock">

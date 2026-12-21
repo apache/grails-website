@@ -528,7 +528,7 @@ table.CodeRay td.code{padding:0 0 0 .75em}
 <div id="header">
 <h1>GORM for Hibernate</h1>
 <div class="details">
-<span id="revnumber">version 8.0.2</span>
+<span id="revnumber">version 8.1.1</span>
 </div>
 <div id="toc" class="toc2">
 <div id="toctitle">Table of Contents</div>
@@ -911,12 +911,12 @@ abstract class BookService {
 <h2 id="gettingStarted">2. Getting Started</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>To use GORM 8.0.2 for Hibernate in Grails 7 you can specify the following configuration in <code>build.gradle</code>:</p>
+<p>To use GORM 8.1.1 for Hibernate in Grails 7 you can specify the following configuration in <code>build.gradle</code>:</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy">dependencies {
-    implementation "org.grails.plugins:hibernate5:8.0.2"
+    implementation "org.grails.plugins:hibernate5:8.1.1"
     runtimeOnly 'org.hibernate:hibernate-ehcache:5.6.15.Final', {
     // exclude javax variant of hibernate-core
     exclude group: 'org.hibernate', module: 'hibernate-core'
@@ -932,7 +932,7 @@ abstract class BookService {
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="properties">gormVersion=8.0.2</code></pre>
+<pre class="CodeRay highlight"><code data-lang="properties">gormVersion=8.1.1</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -945,7 +945,7 @@ abstract class BookService {
     resolutionStrategy.eachDependency { DependencyResolveDetails details ->
         if( details.requested.group == 'org.grails' &&
             details.requested.name.startsWith('grails-datastore')) {
-            details.useVersion("8.0.2")
+            details.useVersion("8.1.1")
         }
     }
 }
@@ -971,7 +971,7 @@ dependencies {
 <div class="sect2">
 <h3 id="hibernateVersions">2.2. Configuring Different Hibernate Versions</h3>
 <div class="paragraph">
-<p>There are various changes you have to make to your build depending on the version of Grails when using GORM 8.0.2.</p>
+<p>There are various changes you have to make to your build depending on the version of Grails when using GORM 8.1.1.</p>
 </div>
 <div class="sect3">
 <h4 id="_grails_7_0_0_and_above_with_hibernate_5_6_x">2.2.1. Grails 7.0.0 and above with Hibernate 5.6.x</h4>
@@ -1059,7 +1059,7 @@ configurations.all {
 <div class="listingblock">
 <div class="title">build.gradle</div>
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy">implementation 'org.grails:gorm-hibernate5-spring-boot:8.0.2'</code></pre>
+<pre class="CodeRay highlight"><code data-lang="groovy">implementation 'org.grails:gorm-hibernate5-spring-boot:8.1.1'</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -1178,7 +1178,7 @@ If your GORM entities are in a different package, specify the package name as th
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy">implementation platform("org.apache.grails:grails-bom:8.0.2")
+<pre class="CodeRay highlight"><code data-lang="groovy">implementation platform("org.apache.grails:grails-bom:8.1.1")
 implementation "org.apache.grails.data:grails-data-hibernate5-core"
 runtimeOnly "com.h2database"
 runtimeOnly "org.apache.tomcat:tomcat-jdbc"
@@ -1500,7 +1500,7 @@ p.delete()</code></pre>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>grails.gorm.leftJoinAssociationSort</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Whether a sort by a property of an association joins the association with a left join and so keeps the instances whose association is <code>null</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code> (<code>false</code> before Grails 8.1)</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>grails.gorm.default.mapping</code></p></td>
@@ -4426,7 +4426,7 @@ Person p = bartQuery.find()</code></pre>
 <p>The path can cross more than one association, such as <code>owner.employer.name</code> where both <code>owner</code> and <code>employer</code> are associations. An association that the <code>where</code> query already joins is reused for the sort, and any other association on the path is joined for it.</p>
 </div>
 <div class="paragraph">
-<p>An association is joined with an inner join unless the query requests another join type for it, so a sort by <code>owner.lastName</code> leaves out the pets that have no owner. To keep them, request a left join with the <code>fetch</code> argument:</p>
+<p>An association that is joined only for a sort is joined with a left join, as the <code>grails.gorm.leftJoinAssociationSort</code> setting requests, so a sort by <code>owner.lastName</code> keeps the pets that have no owner. Whether they come first or last depends on how the database sorts nulls. The setting is on by default as of Grails 8.1. A query can also request the join type of the association itself, with the <code>fetch</code> argument:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -4438,20 +4438,17 @@ Person p = bartQuery.find()</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>In a <code>where</code> query, a detached criteria or a dynamic finder, a sort by the identifier of the last association on a longer path, such as <code>owner.employer.id</code>, does not join that association. It sorts by the foreign key that <code>owner</code> holds, and so keeps the pets whose owner has no employer. A <code>hasOne</code> association has no such foreign key and is joined. A static <code>list</code> and a criteria query join that association as they join any other, so they leave out the pets whose owner has no employer.</p>
-</div>
-<div class="paragraph">
-<p>To make every sort keep the instances without the association, enable the <code>grails.gorm.leftJoinAssociationSort</code> setting:</p>
+<p>Set to <code>false</code>, the setting joins an association that is joined only for a sort with an inner join, as Grails did by default before 8.1, so a sort by <code>owner.lastName</code> leaves out the pets that have no owner. In a <code>where</code> query, a detached criteria or a dynamic finder, a sort by the identifier of the last association on a longer path, such as <code>owner.employer.id</code>, then does not join that association: it sorts by the foreign key that <code>owner</code> holds, and so still keeps the pets whose owner has no employer. A <code>hasOne</code> association has no such foreign key and is joined. A static <code>list</code> and a criteria query join that association with an inner join as well, so they leave out the pets whose owner has no employer. An application that sets it to <code>false</code> logs a warning at startup, since Grails 9 removes the setting:</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">grails</span>:
     <span class="key">gorm</span>:
-        <span class="key">leftJoinAssociationSort</span>: <span class="string"><span class="content">true</span></span></code></pre>
+        <span class="key">leftJoinAssociationSort</span>: <span class="string"><span class="content">false</span></span></code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>An association that is joined only for a sort is then joined with a left join, so a sort by <code>owner.lastName</code> keeps the pets that have no owner. Whether they come first or last depends on how the database sorts nulls. If the query requests a join type for the association, for example with <code>fetch: [owner: JoinType.INNER]</code>, the association is joined with that join type, with and without the sort. The setting applies to every query that takes a sort, such as <code>list</code> and dynamic finders, not only to <code>where</code> queries. With the setting, sorting does not change what a query fetches either: a collection that is joined only for the sort is not fetched, and a collection that the query asks to fetch is fetched with and without the sort. In a query with <code>max</code> or <code>offset</code>, the fetch mode <code>'join'</code> fills the collection that the query sorts by from the rows of the page, so it holds only the elements on that page; request <code>JoinType.LEFT</code> for it instead, as in <code>fetch: [pets: JoinType.LEFT]</code>, to load the whole collection when it is first accessed. A static <code>list</code> is the exception, with and without the setting, and a left join does not change what it returns. With <code>max</code>, as in <code>Owner.list(max: 10, sort: 'pets.name', fetch: [pets: 'join'])</code>, it pages through the owners and fetches all of their pets, unless the pets are a bag, a collection declared as a <code>Collection</code>, and the sort also names another collection: the bag is then loaded after the query, and <code>max</code> and <code>totalCount</code> go through the rows of the join of the sort. Without the setting, a sort through an association of the pets, such as <code>pets.vet.name</code>, joins that association with an inner join, so the list leaves out the pets that have no vet and the owners that have no pets. With an <code>offset</code> and no <code>max</code>, it counts rows of the join, not owners, so it can skip some of the pets of an owner and return the rest. When a query other than <code>list</code> also fetches a collection of the same class as the one that it sorts by, the sorted collection is fetched as well, so that Hibernate does not fill the other collection from the join of the sort; a query with <code>max</code> or <code>offset</code> loads that other collection after the query instead. Both also hold without the setting when the query requests a left join for the collection that it sorts by. The join of a sort returns a row for each element of the collection, and a bag, a collection declared as a <code>Collection</code>, cannot tell a repeated row from a repeated element. A query that sorts by a property of one collection and fetches a bag, also through an association, as with <code>fetch: ['owner.pets': JoinType.LEFT]</code>, or because a mapping declares <code>fetch: 'join'</code> for it, therefore loads that bag after the query, with a query of its own for each instance. This also holds without the setting. A query that projects values, for example with <code>property</code>, loads no collection and is not affected.</p>
+<p>If the query requests a join type for the association, for example with <code>fetch: [owner: JoinType.INNER]</code>, the association is joined with that join type, with and without the sort. The setting applies to every query that takes a sort, such as <code>list</code> and dynamic finders, not only to <code>where</code> queries. With the setting on, sorting does not change what a query fetches either: a collection that is joined only for the sort is not fetched, and a collection that the query asks to fetch is fetched with and without the sort. In a query with <code>max</code> or <code>offset</code>, the fetch mode <code>'join'</code> fills the collection that the query sorts by from the rows of the page, so it holds only the elements on that page; request <code>JoinType.LEFT</code> for it instead, as in <code>fetch: [pets: JoinType.LEFT]</code>, to load the whole collection when it is first accessed. A static <code>list</code> is the exception, with the setting on and off, and a left join does not change what it returns. With <code>max</code>, as in <code>Owner.list(max: 10, sort: 'pets.name', fetch: [pets: 'join'])</code>, it pages through the owners and fetches all of their pets, unless the pets are a bag, a collection declared as a <code>Collection</code>, and the sort also names another collection: the bag is then loaded after the query, and <code>max</code> and <code>totalCount</code> go through the rows of the join of the sort. With the setting off, a sort through an association of the pets, such as <code>pets.vet.name</code>, joins that association with an inner join, so the list leaves out the pets that have no vet and the owners that have no pets. With an <code>offset</code> and no <code>max</code>, it counts rows of the join, not owners, so it can skip some of the pets of an owner and return the rest. When a query other than <code>list</code> also fetches a collection of the same class as the one that it sorts by, the sorted collection is fetched as well, so that Hibernate does not fill the other collection from the join of the sort; a query with <code>max</code> or <code>offset</code> loads that other collection after the query instead. Both also hold without the setting when the query requests a left join for the collection that it sorts by. The join of a sort returns a row for each element of the collection, and a bag, a collection declared as a <code>Collection</code>, cannot tell a repeated row from a repeated element. A query that sorts by a property of one collection and fetches a bag, also through an association, as with <code>fetch: ['owner.pets': JoinType.LEFT]</code>, or because a mapping declares <code>fetch: 'join'</code> for it, therefore loads that bag after the query, with a query of its own for each instance. This also holds without the setting. A query that projects values, for example with <code>property</code>, loads no collection and is not affected.</p>
 </div>
 <div class="paragraph">
 <p>If the <code>where</code> query defines an explicit alias for the association, you can sort by the alias instead:</p>
@@ -8691,7 +8688,7 @@ RxJava 2.x support is planned for a future release
 <div class="listingblock">
 <div class="title">build.gradle</div>
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy">compile "org.grails:grails-datastore-gorm-rx:8.0.2"</code></pre>
+<pre class="CodeRay highlight"><code data-lang="groovy">compile "org.grails:grails-datastore-gorm-rx:8.1.1"</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -8717,6 +8714,20 @@ RxJava 2.x support is planned for a future release
 <span class="annotation">@Service</span>(<span class="predefined-type">Book</span>)
 <span class="type">interface</span> BookService {
    <span class="predefined-type">Observable</span>&lt;<span class="predefined-type">Book</span>&gt; findBooks(<span class="predefined-type">String</span> title)
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The same applies to a projection: a <code>rx.Single</code> of the projected type returns one value, and a <code>rx.Observable</code> of the projected type emits every value:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">import</span> <span class="include">rx.*</span>
+
+<span class="annotation">@Service</span>(<span class="predefined-type">Book</span>)
+<span class="type">interface</span> BookService {
+   Single&lt;<span class="predefined-type">Date</span>&gt; findBookReleaseDate(<span class="predefined-type">String</span> title)
+   <span class="predefined-type">Observable</span>&lt;<span class="predefined-type">String</span>&gt; findBookAuthor(<span class="predefined-type">String</span> publisher)
 }</code></pre>
 </div>
 </div>
@@ -9196,7 +9207,7 @@ SessionFactory sessionFactory = hibernateDatastore
 <i class="fa icon-tip" title="Tip"></i>
 </td>
 <td class="content">
-If you are interested in more examples, an <a href="https://github.com/apache/grails-core/blob/8.0.2/grails-data-mongodb/core/src/main/groovy/org/grails/datastore/mapping/mongo/connections/MongoConnectionSources.groovy">implementation exists for MongoDB</a> that reads connection sources from a MongoDB collection. However, it doesn&#8217;t implement support for provision MongoDB instances at runtime.
+If you are interested in more examples, an <a href="https://github.com/apache/grails-core/blob/8.1.1/grails-data-mongodb/core/src/main/groovy/org/grails/datastore/mapping/mongo/connections/MongoConnectionSources.groovy">implementation exists for MongoDB</a> that reads connection sources from a MongoDB collection. However, it doesn&#8217;t implement support for provision MongoDB instances at runtime.
 </td>
 </tr>
 </table>
@@ -9491,7 +9502,7 @@ sessionFactory.openSession()</code></pre>
 <div class="listingblock">
 <div class="title">build.gradle</div>
 <div class="content">
-<pre class="CodeRay highlight"><code data-lang="groovy">compile "org.grails:grails-datastore-web:8.0.2"</code></pre>
+<pre class="CodeRay highlight"><code data-lang="groovy">compile "org.grails:grails-datastore-web:8.1.1"</code></pre>
 </div>
 </div>
 </div>
@@ -10297,13 +10308,13 @@ JUnit doesn&#8217;t have anything like Spock&#8217;s <code>AutoCleanup</code> so
 <pre class="CodeRay highlight"><code data-lang="groovy">buildscript {
    dependencies {
       ...
-      classpath 'org.apache.grails:grails-data-hibernate5-dbmigration:8.0.2'
+      classpath 'org.apache.grails:grails-data-hibernate5-dbmigration:8.1.1'
    }
 }
 
 dependencies {
    ...
-     implementation 'org.apache.grails:grails-data-hibernate5-dbmigration:8.0.2'
+     implementation 'org.apache.grails:grails-data-hibernate5-dbmigration:8.1.1'
 }</code></pre>
 </div>
 </div>
@@ -10662,6 +10673,9 @@ grails.plugin.databasemigration.changelogFileName = changelog.groovy</code></pre
 </div>
 </div>
 <div class="paragraph">
+<p>The update on start reports its progress as a startup task, so the Grails startup progress page, signed in with the address the application logs as it starts, shows how many change sets are left to run and the one being run, and the startup report lists how many ran and how long the update took. Counting the change sets takes one more read of the change log and the database, which is only done when something records the application&#8217;s start, such as the startup progress page or Spring Boot Actuator&#8217;s <code>startup</code> endpoint. See <em>Watching the Application Start</em> in the Grails user guide.</p>
+</div>
+<div class="paragraph">
 <p>You can be notified when migration are run (for example to do some work before and/or after the migrations execute) by registering a "callback" class as a Spring bean. The class can have any name and package and doesn&#8217;t have to implement any interface since its methods will be called using Groovy duck-typing.</p>
 </div>
 <div class="paragraph">
@@ -10673,7 +10687,7 @@ grails.plugin.databasemigration.changelogFileName = changelog.groovy</code></pre
 <p><code>beforeStartMigration</code> will be called (if it exists) for each datasource before any migrations have run; the method will be passed a single argument, the Liquibase <code>Database</code> for that datasource</p>
 </li>
 <li>
-<p><code>onStartMigration</code> will be called (if it exists) for each migration script; the method will be passed three arguments, the Liquibase <code>Database</code>, the <code>Liquibase</code> instance, and the changelog file name</p>
+<p><code>onStartMigration</code> will be called (if it exists) for each migration script; the method will be passed three arguments, the Liquibase <code>Database</code>, the <code>Liquibase</code> instance, and the changelog file name. A change listener the callback sets on the <code>Liquibase</code> instance is added to the listeners already set, so the one that reports the update&#8217;s progress and a listener class configured for Liquibase with <code>liquibase.command.changeExecListenerClass</code> still hear of each change set.</p>
 </li>
 <li>
 <p><code>afterMigrations</code> will be called (if it exists) for each datasource after all migrations have run; the method will be passed a single argument, the Liquibase <code>Database</code> for that datasource</p>
@@ -13448,7 +13462,7 @@ For the <code>dataSource</code> parameter, if the data source is configured as <
 </div>
 <div id="footer">
 <div id="footer-text">
-Version 8.0.2<br>
+Version 8.1.1<br>
 </div>
 </div>
 </body>
