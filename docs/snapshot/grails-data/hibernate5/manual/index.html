@@ -9238,7 +9238,13 @@ If you are interested in more examples, an <a href="https://github.com/apache/gr
 </div>
 </div>
 <div class="sect3">
-<h4 id="_runtime_schema_creation">12.4.2. Runtime Schema Creation</h4>
+<h4 id="_associations_to_entities_that_are_not_multi_tenant">12.4.2. Associations to Entities That Are Not Multi-Tenant</h4>
+<div class="paragraph">
+<p>Each tenant schema gets its own <code>SessionFactory</code>, which maps the entities that implement <code>MultiTenant</code> and every other entity whose mapping uses that schema&#8217;s connection: one that declares <code>datasource 'ALL'</code>, or one that lists the schema by name. The default connection maps the <code>MultiTenant</code> entities too, so a target that is not <code>MultiTenant</code> has to be mapped there as well: list <code>default</code> together with the tenant schemas (the names are case-sensitive, and the default connection is <code>default</code>), or use <code>ALL</code>. An entity that implements <code>MultiTenant</code> can have a <code>hasMany</code> or a to-one association to such an entity only when every connection that maps the owner maps the target. When a tenant schema cannot map an association, Hibernate has nothing for it to refer to, and GORM reports <code>Multi-tenancy mode SCHEMA could not map the tenant schema [name]: An association from the table ... refers to an unmapped class: ...</code> for a to-one association that is a property, or <code>... Association references unmapped class: ...</code> for a <code>hasMany</code>, with the ways out. The exception is Hibernate&#8217;s <code>MappingException</code>, and the original is its cause. A <code>hasOne</code> keeps the message of Hibernate, <code>persistent class not known</code>. The error comes when the schema is built: at startup for a schema that the <code>AllTenantsResolver</code> or the <code>SchemaHandler</code> returns, and from <code>addTenantForSchema</code> for a schema that is added later. Make the target entity implement <code>MultiTenant</code> as well, map it on every tenant schema, or use the <code>DISCRIMINATOR</code> mode, which keeps every entity in the same tables. Use <code>datasource 'ALL'</code> when tenants can be added at runtime. An entity that implements <code>MultiTenant</code> is not mapped on a tenant schema that its <code>@TenantDataSourceConfig(dataSourcesToExclude = [...])</code> excludes, even when it also declares <code>datasource 'ALL'</code>, so an association to it from an owner that is mapped there is refused in the same way.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_runtime_schema_creation">12.4.3. Runtime Schema Creation</h4>
 <div class="paragraph">
 <p>On startup, if <code>dataSource.dbCreate</code> is set to create the database at runtime, then GORM will attempt to create the schemas if they are missing.</p>
 </div>
@@ -9281,7 +9287,7 @@ If <code>dbCreate</code> is disabled then you will have to create the schema man
 </div>
 </div>
 <div class="sect3">
-<h4 id="_schema_per_tenant_caveats">12.4.3. Schema-Per-Tenant Caveats</h4>
+<h4 id="_schema_per_tenant_caveats">12.4.4. Schema-Per-Tenant Caveats</h4>
 <div class="paragraph">
 <p>In order to support a schema-per-tenant, just like the <code>DATABASE</code> Multi-Tenancy mode, GORM uses a unique <code>SessionFactory</code> per tenant. So all of the same considerations regarding session management apply.</p>
 </div>

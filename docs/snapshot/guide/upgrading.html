@@ -7992,6 +7992,25 @@ that were added to the descriptor by hand.</p>
 </ul>
 </div>
 </div>
+<div class="sect3">
+<h4 id="_the_spring_security_plugin_responds_with_503_until_the_application_has_started">The Spring Security plugin responds with 503 until the application has started</h4>
+<div class="paragraph">
+<p>When the application runs in an embedded server, the Spring Security plugin now answers every request, including requests for static resources, with <code>503 Service Unavailable</code> until the application has started, that is, until every plugin has been initialized and the <code>BootStrap</code> classes have run. Previously the requests that the server received before the plugin had built its filter chains were served without any security applied. See the Requests that arrive before startup section of the Spring Security plugin&#8217;s <a href="security.html#core-filters">Filters</a> documentation.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Requests the application sends to itself from <code>BootStrap</code> get the <code>503</code>. Send them from an <code>ApplicationRunner</code> or a listener for <code>ApplicationReadyEvent</code> instead.</p>
+</li>
+<li>
+<p>A load balancer or Kubernetes check that only tests whether the port is open passes while the plugin still answers with <code>503</code>. Point readiness checks at Spring Boot&#8217;s <code>/actuator/health/readiness</code> instead, and give that URL a rule that allows anonymous access.</p>
+</li>
+<li>
+<p>To turn this off, set <code>grails.plugin.springsecurity.rejectRequestsDuringStartup</code> to <code>false</code>. The requests received before the plugin has built the filter chains are then served without any security applied, as before, so only do this when nothing the application serves during startup needs to be secured.</p>
+</li>
+</ul>
+</div>
+</div>
 </div>
 <div class="sect2">
 <h3 id="grails-8-0-2">Grails 8.0.2</h3>
@@ -8170,6 +8189,61 @@ that were added to the descriptor by hand.</p>
 <h4 id="_the_mongodb_driver_hides_credentials_and_options_in_connectionstring_tostring">The MongoDB driver hides credentials and options in <code>ConnectionString.toString()</code></h4>
 <div class="paragraph">
 <p>Grails 8.0.3 manages the MongoDB Java driver 5.16.0. Since driver 5.15.0, <code>ConnectionString.toString()</code> replaces the user name, the password and the value of each option with <code>&lt;hidden&gt;</code>, and writes the names of the options in lower case: for <code>mongodb://user:secret@db.example.com/app?authSource=admin</code> it returns <code>mongodb://&lt;hidden&gt;:&lt;hidden&gt;@db.example.com/app?authsource=&lt;hidden&gt;</code>. Driver 5.12.0, which Grails 8.0.1 and 8.0.2 manage, returned the string as it was given. GORM passes the <code>ConnectionString</code> itself to the driver, so its connections are not affected. An application that turns a <code>ConnectionString</code> into a string to connect with, or to pass to another client, gets the string as it was given from <code>getConnectionString()</code>.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_length_on_the_id_in_mappingbuilder_orm_sizes_the_id_column_with_hibernate_5"><code>length</code> on the id in <code>MappingBuilder.orm</code> sizes the id column with Hibernate 5</h4>
+<div class="paragraph">
+<p>As of Grails 8.0.3, with GORM for Hibernate 5, a <code>length</code> given to the identifier in <code>MappingBuilder.orm</code>, as in <code>id generator: 'assigned', length: 20</code>, sizes the id column, as it does in a <code>mapping</code> closure. Previously it was ignored, and an otherwise unconfigured string identifier column was created with the default length of 255. A column that Grails creates now has the length given, which is shorter than 255 in a case such as <code>length: 20</code> and refuses a longer identifier, and so does a foreign key column that refers to the entity. A length above 255 widens the column, a length that the declaration of the column sets itself (<code>column { length 40 }</code>) keeps the column as it is, and a string constraint or an explicit SQL type can also decide the width. Compare the generated length of each identifier and of each foreign key column with the longest identifier that the application stores before you decide to adjust or remove the mapping. To keep the previous column, remove <code>length</code> from the identifier in <code>MappingBuilder.orm</code>. No setting does it: a <code>mapping</code> closure sized the id column already, and this brings <code>MappingBuilder.orm</code> in line. The same holds for <code>MappingBuilder.define</code>, also when <code>orm</code> or <code>define</code> is imported statically.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_with_schema_multi_tenancy_and_hibernate_5_a_tenant_schema_that_cannot_map_an_association_fails_with_a_message_that_names_the_schema">With SCHEMA multi-tenancy and Hibernate 5, a tenant schema that cannot map an association fails with a message that names the schema</h4>
+<div class="paragraph">
+<p>As of Grails 8.0.3, with GORM for Hibernate 5 and <code>SCHEMA</code> multi-tenancy, a tenant schema whose <code>SessionFactory</code> Hibernate cannot build because an association of a <code>MultiTenant</code> entity refers to an entity that the schema does not map, such as an entity that is not <code>MultiTenant</code> and declares no datasource, fails with a message that names the schema: <code>Multi-tenancy mode SCHEMA could not map the tenant schema [t1]: An association from the table &#8230;&#8203; refers to an unmapped class: &#8230;&#8203;</code>, followed by the ways out (issue <a href="https://github.com/apache/grails-core/issues/14345">#14345</a>). Before, the message named the table and the class and not the schema.</p>
+</div>
+<div class="paragraph">
+<p>The exception is still Hibernate&#8217;s <code>MappingException</code>, at startup and from <code>addTenantForSchema</code>, with the original as its cause, so no code has to change. No application that started on 8.0.2 stops starting, and none that failed starts. A <code>hasOne</code> keeps the message of Hibernate, <code>persistent class not known</code>. Make the target <code>MultiTenant</code>, map it on every tenant schema with <code>datasource 'ALL'</code> or by naming each schema, or use the <code>DISCRIMINATOR</code> mode.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_bulk_deleteall_and_updateall_reject_max_and_offset_with_hibernate_5">Bulk deleteAll and updateAll reject max and offset with Hibernate 5</h4>
+<div class="paragraph">
+<p>With Hibernate 5, <code>deleteAll()</code> and <code>updateAll(Map)</code> on a <code>where</code> query or a <code>DetachedCriteria</code> run one <code>delete</code> or <code>update</code> statement. The statement has no row limit, so a query that carries <code>max</code> or an <code>offset</code> other than 0 used to write to every matching row: <code>Person.where { age &gt; 18 }.max(2).deleteAll()</code> deleted all of them (issue <a href="https://github.com/apache/grails-core/issues/16832">#16832</a>). <code>deleteAll()</code> and <code>updateAll(Map)</code> now throw an <code>InvalidDataAccessResourceUsageException</code> that names the <code>max</code> or <code>offset</code> value, and write nothing. An <code>offset(0)</code> skips no rows, so a query that has only that still writes its matching rows, as before.</p>
+</div>
+<div class="paragraph">
+<p>To keep writing every matching row, as before, call <code>deleteAll()</code> or <code>updateAll(Map)</code> on the query before <code>max</code> or <code>offset</code> are applied to it; a criteria cannot drop them once they are set. To limit the rows written, select the ids first, with the limit on that query, and delete or update by id:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="predefined-type">List</span>&lt;<span class="predefined-type">Long</span>&gt; ids = Person.where { age &gt; <span class="integer">18</span> }.max(<span class="integer">2</span>).property(<span class="string"><span class="delimiter">'</span><span class="content">id</span><span class="delimiter">'</span></span>).list()
+Person.where { id <span class="keyword">in</span> ids }.deleteAll()</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_jsonslurper_reads_an_integer_beyond_the_range_of_a_long_as_a_biginteger"><code>JsonSlurper</code> reads an integer beyond the range of a <code>long</code> as a <code>BigInteger</code></h4>
+<div class="paragraph">
+<p>Grails 8.0.3 manages Groovy 5.1.5, whose <code>JsonSlurper</code> returns a <code>BigInteger</code> for a JSON integer below <code>-9223372036854775808</code> or above <code>9223372036854775807</code>. With Groovy 5.1.4, which Grails 8.0.1 and 8.0.2 manage, the default parser returned a <code>Long</code> with a different value, without an error: <code>9223372036854775808</code> was read as <code>-9223372036854775808</code>. Integers in the range of a <code>long</code> are read as before.</p>
+</div>
+<div class="paragraph">
+<p>Grails reads the body of a JSON request with <code>JsonSlurper</code> when it binds it to a command object, so the binding of such an integer changes too:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A <code>Long</code> property is not bound and gets a <code>typeMismatch</code> error. It was bound to the different value, without an error.</p>
+</li>
+<li>
+<p>A <code>BigInteger</code>, <code>BigDecimal</code>, <code>Double</code> or <code>String</code> property is bound to the value that was sent, a <code>Double</code> to its precision. It was bound to the different value.</p>
+</li>
+<li>
+<p>A value in a <code>Map</code> property is a <code>BigInteger</code>. It was a <code>Long</code> with the different value.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Code that casts a number <code>JsonSlurper</code> returned to <code>Long</code>, or tests it with <code>instanceof Long</code>, has to expect a <code>BigInteger</code> for such an integer.</p>
 </div>
 </div>
 </div>
@@ -12207,9 +12281,34 @@ on and off, and a test task that sets one to <code>false</code> under its full n
 <p>A test that asserts the line of a GSP error asserts the line of the page instead.</p>
 </div>
 </div>
+<div class="sect3">
+<h4 id="_the_spring_security_plugin_responds_with_503_until_the_application_has_started">The Spring Security plugin responds with 503 until the application has started</h4>
+<div class="paragraph">
+<p>When the application runs in an embedded server, the Spring Security plugin now answers every request, including requests for static resources, with <code>503 Service Unavailable</code> until the application has started, that is, until every plugin has been initialized and the <code>BootStrap</code> classes have run. Previously the requests that the server received before the plugin had built its filter chains were served without any security applied. See the Requests that arrive before startup section of the Spring Security plugin&#8217;s <a href="security.html#core-filters">Filters</a> documentation.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Requests the application sends to itself from <code>BootStrap</code> get the <code>503</code>. Send them from an <code>ApplicationRunner</code> or a listener for <code>ApplicationReadyEvent</code> instead.</p>
+</li>
+<li>
+<p>A load balancer or Kubernetes check that only tests whether the port is open passes while the plugin still answers with <code>503</code>. Point readiness checks at Spring Boot&#8217;s <code>/actuator/health/readiness</code> instead, and give that URL a rule that allows anonymous access.</p>
+</li>
+<li>
+<p>To turn this off, set <code>grails.plugin.springsecurity.rejectRequestsDuringStartup</code> to <code>false</code>. The requests received before the plugin has built the filter chains are then served without any security applied, as before, so only do this when nothing the application serves during startup needs to be secured.</p>
+</li>
+</ul>
+</div>
+</div>
 </div>
 <div class="sect2">
 <h3 id="_grails_7_0_19">Grails 7.0.19</h3>
+<div class="sect3">
+<h4 id="_length_on_the_id_in_mappingbuilder_orm_sizes_the_id_column"><code>length</code> on the id in <code>MappingBuilder.orm</code> sizes the id column</h4>
+<div class="paragraph">
+<p>As of Grails 7.0.19, with GORM for Hibernate 5, a <code>length</code> given to the identifier in <code>MappingBuilder.orm</code>, as in <code>id generator: 'assigned', length: 20</code>, sizes the id column, as it does in a <code>mapping</code> closure. Previously it was ignored, and an otherwise unconfigured string identifier column was created with the default length of 255. A column that Grails creates now has the length given, which is shorter than 255 in a case such as <code>length: 20</code> and refuses a longer identifier, and so does a foreign key column that refers to the entity. A length above 255 widens the column, a length that the declaration of the column sets itself (<code>column { length 40 }</code>) keeps the column as it is, and a string constraint or an explicit SQL type can also decide the width. Compare the generated length of each identifier and of each foreign key column with the longest identifier that the application stores before you decide to adjust or remove the mapping. To keep the previous column, remove <code>length</code> from the identifier in <code>MappingBuilder.orm</code>. No setting does it: a <code>mapping</code> closure sized the id column already, and this brings <code>MappingBuilder.orm</code> in line. The same holds for <code>MappingBuilder.define</code>, also when <code>orm</code> or <code>define</code> is imported statically.</p>
+</div>
+</div>
 <div class="sect3">
 <h4 id="_subqueries_in_mongodb_where_queries">Subqueries in MongoDB where queries</h4>
 <div class="paragraph">
@@ -12217,6 +12316,15 @@ on and off, and a test task that sets one to <code>false</code> under its full n
 </div>
 <div class="paragraph">
 <p>A comparison against a subquery that returns no row matches no row, as in SQL, where the comparison is unknown. A comparison against a subquery also leaves out a row that has no value for the property, also under <code>not</code>: <code>where { age != max(age) }</code> lists the rows whose <code>age</code> is another value than the maximum and leaves out a row with no <code>age</code>, where the literal <code>where { age != 40 }</code> lists it, so an application that replaces a literal with a subquery sees that difference. A subquery over a sum compares with the sum that MongoDB returns for the same criteria, which is <code>0</code> when no row has a value, as <code>projections { sum('age') }</code> returns it. Its negation is unknown too, so <code>not { age &gt; (an empty subquery) }</code> matches no row either. A subquery runs on the connection of its own criteria: a subquery written with <code>Person.where { }</code> or <code>avg(age).of { }</code> runs on the default connection, so for a query on another connection build the subquery with <code>withConnection</code>, as in <code>Person.where { }.withConnection('archive').property('age')</code>. A subquery used with <code>get()</code> is run too. A subquery inside an association block is not run, and behaves as before. <code>deleteAll()</code> and <code>updateAll()</code> of such a query run the subquery as well, so they select the rows a <code>list()</code> of the same query finds.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_with_schema_multi_tenancy_a_tenant_schema_that_cannot_map_an_association_fails_with_a_message_that_names_the_schema">With SCHEMA multi-tenancy, a tenant schema that cannot map an association fails with a message that names the schema</h4>
+<div class="paragraph">
+<p>As of Grails 7.0.19, with GORM for Hibernate 5 and <code>SCHEMA</code> multi-tenancy, a tenant schema whose <code>SessionFactory</code> Hibernate cannot build because an association of a <code>MultiTenant</code> entity refers to an entity that the schema does not map, such as an entity that is not <code>MultiTenant</code> and declares no datasource, fails with a message that names the schema: <code>Multi-tenancy mode SCHEMA could not map the tenant schema [t1]: An association from the table &#8230;&#8203; refers to an unmapped class: &#8230;&#8203;</code>, followed by the ways out (issue <a href="https://github.com/apache/grails-core/issues/14345">#14345</a>). Before, the message named the table and the class and not the schema.</p>
+</div>
+<div class="paragraph">
+<p>The exception is still Hibernate&#8217;s <code>MappingException</code>, at startup and from <code>addTenantForSchema</code>, with the original as its cause, so no code has to change. No application that started on 7.0.18 stops starting, and none that failed starts. A <code>hasOne</code> keeps the message of Hibernate, <code>persistent class not known</code>. Make the target <code>MultiTenant</code>, map it on every tenant schema with <code>datasource 'ALL'</code> or by naming each schema, or use the <code>DISCRIMINATOR</code> mode.</p>
 </div>
 </div>
 <div class="sect3">
@@ -12282,6 +12390,21 @@ the login form is itself rejected.</p>
 </div>
 </div>
 <div class="sect3">
+<h4 id="_bulk_deleteall_and_updateall_reject_max_and_offset">Bulk deleteAll and updateAll reject max and offset</h4>
+<div class="paragraph">
+<p>With Hibernate 5, <code>deleteAll()</code> and <code>updateAll(Map)</code> on a <code>where</code> query or a <code>DetachedCriteria</code> run one <code>delete</code> or <code>update</code> statement. The statement has no row limit, so a query that carries <code>max</code> or an <code>offset</code> other than 0 used to write to every matching row: <code>Person.where { age &gt; 18 }.max(2).deleteAll()</code> deleted all of them (issue <a href="https://github.com/apache/grails-core/issues/16832">#16832</a>). <code>deleteAll()</code> and <code>updateAll(Map)</code> now throw an <code>InvalidDataAccessResourceUsageException</code> that names the <code>max</code> or <code>offset</code> value, and write nothing. An <code>offset(0)</code> skips no rows, so a query that has only that still writes its matching rows, as before.</p>
+</div>
+<div class="paragraph">
+<p>To keep writing every matching row, as before, call <code>deleteAll()</code> or <code>updateAll(Map)</code> on the query before <code>max</code> or <code>offset</code> are applied to it; a criteria cannot drop them once they are set. To limit the rows written, select the ids first, with the limit on that query, and delete or update by id:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="predefined-type">List</span>&lt;<span class="predefined-type">Long</span>&gt; ids = Person.where { age &gt; <span class="integer">18</span> }.max(<span class="integer">2</span>).property(<span class="string"><span class="delimiter">'</span><span class="content">id</span><span class="delimiter">'</span></span>).list()
+Person.where { id <span class="keyword">in</span> ids }.deleteAll()</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_jaxb_4_0_10_rejects_a_doctype_and_leaves_a_number_that_does_not_fit_its_type_unset">JAXB 4.0.10 rejects a DOCTYPE and leaves a number that does not fit its type unset</h4>
 <div class="paragraph">
 <p>Grails 7.0.19 manages JAXB 4.0.10, <code>org.glassfish.jaxb:jaxb-runtime</code>, which unmarshals XML differently from 4.0.9 in
@@ -12343,6 +12466,15 @@ them without an error. When an <code>ObjectMapper</code> reads a string with suc
 <code>JsonParseException</code> in a <code>JsonMappingException</code>, as it already did for other invalid UTF-8. A <code>catch</code> of
 <code>JsonProcessingException</code> covers both. This affects only JSON that an application reads with Jackson, with an
 <code>ObjectMapper</code> of its own or through a library. Grails binds JSON requests with a parser of its own.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_selenium_and_junit_modules_get_the_versions_of_the_grails_bom_with_the_spring_dependency_management_plugin">Selenium and JUnit modules get the versions of the Grails BOM with the Spring dependency management plugin</h4>
+<div class="paragraph">
+<p>In Grails 7.0.18, the Grails BOM managed Selenium 4.38.0 and JUnit 5.13.4, with JUnit Platform 1.13.4, where Spring Boot 3.5.16 managed Selenium 4.31.0 and JUnit 5.12.2, with JUnit Platform 1.12.2. It imported <code>selenium-bom</code> and <code>junit-bom</code> after <code>spring-boot-dependencies</code>, and the Spring dependency management plugin, which the Grails Gradle plugin applies unless <code>springDependencyManagement</code> is set to <code>false</code> in the <code>grails</code> block, keeps the version of the first import that manages an artifact, as Maven does. So an application got Spring Boot&#8217;s version for each Selenium and JUnit module that both BOMs manage and the Grails BOM does not list itself: Selenium 4.31.0 for <code>selenium-api</code>, <code>selenium-remote-driver</code>, <code>selenium-support</code> and the other Selenium modules of both, and 5.12.2 or 1.12.2 for <code>junit-jupiter-migrationsupport</code>, <code>junit-platform-console</code>, <code>junit-platform-jfr</code>, <code>junit-platform-reporting</code>, <code>junit-platform-testkit</code> and <code>junit-vintage-engine</code>, next to <code>junit-jupiter</code> 5.13.4 and <code>junit-platform-launcher</code> 1.13.4. The DevTools modules of each Selenium version are in only one of the two BOMs, so they kept their versions.</p>
+</div>
+<div class="paragraph">
+<p>Grails 7.0.19 imports the platforms of the Grails BOM before <code>spring-boot-dependencies</code>, so these modules get the versions that the Grails BOM manages, as they did in a 7.0.18 build without the plugin. A Maven build that imports the Grails BOM gets them too. An application that upgrades from an earlier release compares its own dependencies, as both BOMs managed other versions there.</p>
 </div>
 </div>
 </div>

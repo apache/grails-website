@@ -6753,16 +6753,25 @@ Logged in as <span class="tag">&lt;sec:username</span><span class="tag">/&gt;</s
 <div class="sect3">
 <h4 id="_requests_that_arrive_before_startup">Requests that arrive before startup</h4>
 <div class="paragraph">
-<p>While the application is starting, the plugin responds to every request with <code>503 Service Unavailable</code>. That includes a request for a static resource. Requests are allowed through only after both of these have happened, in either order: the plugin has finished <code>doWithApplicationContext()</code>, and Spring Boot has published <code>ApplicationStartedEvent</code>.</p>
+<p>When the application runs in an embedded server, the server starts accepting requests before the plugin has built the filter chains. Until the application has started, the plugin answers every request, including requests for static resources, with <code>503 Service Unavailable</code> instead of passing it on unsecured. The application has started once every plugin has been initialized and the <code>BootStrap</code> classes have run, so filters registered with <code>clientRegisterFilter()</code> in <code>BootStrap</code> are in place before the first request is let through. Requests the application sends to itself from <code>BootStrap</code> get the <code>503</code> too, so send those from an <code>ApplicationRunner</code> or a listener for <code>ApplicationReadyEvent</code> instead.</p>
 </div>
 <div class="paragraph">
-<p>The property is <code>grails.plugin.springsecurity.rejectRequestsDuringStartup</code>. It defaults to <code>true</code>. Set it to <code>false</code> to let requests through during startup:</p>
+<p>To turn this off, set <code>grails.plugin.springsecurity.rejectRequestsDuringStartup</code> to <code>false</code>:</p>
 </div>
 <div class="listingblock">
 <div class="title">Listing 82. Disabling <code>rejectRequestsDuringStartup</code></div>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy">grails.plugin.springsecurity.rejectRequestsDuringStartup = <span class="predefined-constant">false</span></code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>The requests received before the plugin has built the filter chains are then served without any security applied, so only do this when nothing the application serves during startup needs to be secured. The plugin waits for the <code>ApplicationStartedEvent</code> that <code>SpringApplication</code> publishes, so in an application context that is started some other way it answers every request with <code>503</code>.</p>
+</div>
+<div class="paragraph">
+<p>The <code>503</code> ends when the application has started, which is before Spring Boot reports it as ready to accept traffic, because the <code>ApplicationRunner</code> and <code>CommandLineRunner</code> beans run in between. To keep traffic away from the application until it is ready, point load balancer and Kubernetes readiness checks at Spring Boot&#8217;s <code>/actuator/health/readiness</code>. A check that only tests whether the port is open passes as soon as the server starts, while the plugin still answers with <code>503</code>, and an endpoint that always returns <code>200</code> passes as soon as the plugin lets requests through.</p>
+</div>
+<div class="paragraph">
+<p>The plugin secures the readiness endpoint like any other URL, so give it a rule that allows anonymous access, for example <code>[pattern: '/actuator/health/readiness', access: ['permitAll']]</code> in <code>grails.plugin.springsecurity.controllerAnnotations.staticRules</code>. Without one, the check gets a redirect to the login page once the plugin lets requests through, which Kubernetes counts as passing even while the application is not ready. Outside Kubernetes and Cloud Foundry, enable the endpoint with <code>management.endpoint.health.probes.enabled: true</code>.</p>
 </div>
 </div>
 <div class="sect3">

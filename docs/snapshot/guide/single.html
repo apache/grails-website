@@ -981,7 +981,7 @@ Notable new features are included below.</p>
 <h4 id="_platform_baseline">Platform Baseline</h4>
 <div class="paragraph">
 <p>Grails 8 raises the standard build and runtime baseline to Java 21 and uses Gradle 9.9.4.
-The standard Grails BOM uses Groovy 5.1.4 and Spock 2.4-groovy-5.0.</p>
+The standard Grails BOM uses Groovy 5.1.5 and Spock 2.4-groovy-5.0.</p>
 </div>
 </div>
 <div class="sect3">
@@ -1870,7 +1870,7 @@ for what this means for an application that sets <code>overrideAddress</code>.</
 <p>Java 21 minimum baseline</p>
 </li>
 <li>
-<p>Groovy 5.1.4</p>
+<p>Groovy 5.1.5</p>
 </li>
 <li>
 <p>Spring Framework 7.0.12</p>
@@ -11243,6 +11243,25 @@ that were added to the descriptor by hand.</p>
 </ul>
 </div>
 </div>
+<div class="sect3">
+<h4 id="_the_spring_security_plugin_responds_with_503_until_the_application_has_started">The Spring Security plugin responds with 503 until the application has started</h4>
+<div class="paragraph">
+<p>When the application runs in an embedded server, the Spring Security plugin now answers every request, including requests for static resources, with <code>503 Service Unavailable</code> until the application has started, that is, until every plugin has been initialized and the <code>BootStrap</code> classes have run. Previously the requests that the server received before the plugin had built its filter chains were served without any security applied. See the Requests that arrive before startup section of the Spring Security plugin&#8217;s <a href="#core-filters">Filters</a> documentation.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Requests the application sends to itself from <code>BootStrap</code> get the <code>503</code>. Send them from an <code>ApplicationRunner</code> or a listener for <code>ApplicationReadyEvent</code> instead.</p>
+</li>
+<li>
+<p>A load balancer or Kubernetes check that only tests whether the port is open passes while the plugin still answers with <code>503</code>. Point readiness checks at Spring Boot&#8217;s <code>/actuator/health/readiness</code> instead, and give that URL a rule that allows anonymous access.</p>
+</li>
+<li>
+<p>To turn this off, set <code>grails.plugin.springsecurity.rejectRequestsDuringStartup</code> to <code>false</code>. The requests received before the plugin has built the filter chains are then served without any security applied, as before, so only do this when nothing the application serves during startup needs to be secured.</p>
+</li>
+</ul>
+</div>
+</div>
 </div>
 <div class="sect2">
 <h3 id="grails-8-0-2">Grails 8.0.2</h3>
@@ -11421,6 +11440,61 @@ that were added to the descriptor by hand.</p>
 <h4 id="_the_mongodb_driver_hides_credentials_and_options_in_connectionstring_tostring">The MongoDB driver hides credentials and options in <code>ConnectionString.toString()</code></h4>
 <div class="paragraph">
 <p>Grails 8.0.3 manages the MongoDB Java driver 5.16.0. Since driver 5.15.0, <code>ConnectionString.toString()</code> replaces the user name, the password and the value of each option with <code>&lt;hidden&gt;</code>, and writes the names of the options in lower case: for <code>mongodb://user:secret@db.example.com/app?authSource=admin</code> it returns <code>mongodb://&lt;hidden&gt;:&lt;hidden&gt;@db.example.com/app?authsource=&lt;hidden&gt;</code>. Driver 5.12.0, which Grails 8.0.1 and 8.0.2 manage, returned the string as it was given. GORM passes the <code>ConnectionString</code> itself to the driver, so its connections are not affected. An application that turns a <code>ConnectionString</code> into a string to connect with, or to pass to another client, gets the string as it was given from <code>getConnectionString()</code>.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_length_on_the_id_in_mappingbuilder_orm_sizes_the_id_column_with_hibernate_5"><code>length</code> on the id in <code>MappingBuilder.orm</code> sizes the id column with Hibernate 5</h4>
+<div class="paragraph">
+<p>As of Grails 8.0.3, with GORM for Hibernate 5, a <code>length</code> given to the identifier in <code>MappingBuilder.orm</code>, as in <code>id generator: 'assigned', length: 20</code>, sizes the id column, as it does in a <code>mapping</code> closure. Previously it was ignored, and an otherwise unconfigured string identifier column was created with the default length of 255. A column that Grails creates now has the length given, which is shorter than 255 in a case such as <code>length: 20</code> and refuses a longer identifier, and so does a foreign key column that refers to the entity. A length above 255 widens the column, a length that the declaration of the column sets itself (<code>column { length 40 }</code>) keeps the column as it is, and a string constraint or an explicit SQL type can also decide the width. Compare the generated length of each identifier and of each foreign key column with the longest identifier that the application stores before you decide to adjust or remove the mapping. To keep the previous column, remove <code>length</code> from the identifier in <code>MappingBuilder.orm</code>. No setting does it: a <code>mapping</code> closure sized the id column already, and this brings <code>MappingBuilder.orm</code> in line. The same holds for <code>MappingBuilder.define</code>, also when <code>orm</code> or <code>define</code> is imported statically.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_with_schema_multi_tenancy_and_hibernate_5_a_tenant_schema_that_cannot_map_an_association_fails_with_a_message_that_names_the_schema">With SCHEMA multi-tenancy and Hibernate 5, a tenant schema that cannot map an association fails with a message that names the schema</h4>
+<div class="paragraph">
+<p>As of Grails 8.0.3, with GORM for Hibernate 5 and <code>SCHEMA</code> multi-tenancy, a tenant schema whose <code>SessionFactory</code> Hibernate cannot build because an association of a <code>MultiTenant</code> entity refers to an entity that the schema does not map, such as an entity that is not <code>MultiTenant</code> and declares no datasource, fails with a message that names the schema: <code>Multi-tenancy mode SCHEMA could not map the tenant schema [t1]: An association from the table &#8230;&#8203; refers to an unmapped class: &#8230;&#8203;</code>, followed by the ways out (issue <a href="https://github.com/apache/grails-core/issues/14345">#14345</a>). Before, the message named the table and the class and not the schema.</p>
+</div>
+<div class="paragraph">
+<p>The exception is still Hibernate&#8217;s <code>MappingException</code>, at startup and from <code>addTenantForSchema</code>, with the original as its cause, so no code has to change. No application that started on 8.0.2 stops starting, and none that failed starts. A <code>hasOne</code> keeps the message of Hibernate, <code>persistent class not known</code>. Make the target <code>MultiTenant</code>, map it on every tenant schema with <code>datasource 'ALL'</code> or by naming each schema, or use the <code>DISCRIMINATOR</code> mode.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_bulk_deleteall_and_updateall_reject_max_and_offset_with_hibernate_5">Bulk deleteAll and updateAll reject max and offset with Hibernate 5</h4>
+<div class="paragraph">
+<p>With Hibernate 5, <code>deleteAll()</code> and <code>updateAll(Map)</code> on a <code>where</code> query or a <code>DetachedCriteria</code> run one <code>delete</code> or <code>update</code> statement. The statement has no row limit, so a query that carries <code>max</code> or an <code>offset</code> other than 0 used to write to every matching row: <code>Person.where { age &gt; 18 }.max(2).deleteAll()</code> deleted all of them (issue <a href="https://github.com/apache/grails-core/issues/16832">#16832</a>). <code>deleteAll()</code> and <code>updateAll(Map)</code> now throw an <code>InvalidDataAccessResourceUsageException</code> that names the <code>max</code> or <code>offset</code> value, and write nothing. An <code>offset(0)</code> skips no rows, so a query that has only that still writes its matching rows, as before.</p>
+</div>
+<div class="paragraph">
+<p>To keep writing every matching row, as before, call <code>deleteAll()</code> or <code>updateAll(Map)</code> on the query before <code>max</code> or <code>offset</code> are applied to it; a criteria cannot drop them once they are set. To limit the rows written, select the ids first, with the limit on that query, and delete or update by id:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="predefined-type">List</span>&lt;<span class="predefined-type">Long</span>&gt; ids = Person.where { age &gt; <span class="integer">18</span> }.max(<span class="integer">2</span>).property(<span class="string"><span class="delimiter">'</span><span class="content">id</span><span class="delimiter">'</span></span>).list()
+Person.where { id <span class="keyword">in</span> ids }.deleteAll()</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_jsonslurper_reads_an_integer_beyond_the_range_of_a_long_as_a_biginteger"><code>JsonSlurper</code> reads an integer beyond the range of a <code>long</code> as a <code>BigInteger</code></h4>
+<div class="paragraph">
+<p>Grails 8.0.3 manages Groovy 5.1.5, whose <code>JsonSlurper</code> returns a <code>BigInteger</code> for a JSON integer below <code>-9223372036854775808</code> or above <code>9223372036854775807</code>. With Groovy 5.1.4, which Grails 8.0.1 and 8.0.2 manage, the default parser returned a <code>Long</code> with a different value, without an error: <code>9223372036854775808</code> was read as <code>-9223372036854775808</code>. Integers in the range of a <code>long</code> are read as before.</p>
+</div>
+<div class="paragraph">
+<p>Grails reads the body of a JSON request with <code>JsonSlurper</code> when it binds it to a command object, so the binding of such an integer changes too:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A <code>Long</code> property is not bound and gets a <code>typeMismatch</code> error. It was bound to the different value, without an error.</p>
+</li>
+<li>
+<p>A <code>BigInteger</code>, <code>BigDecimal</code>, <code>Double</code> or <code>String</code> property is bound to the value that was sent, a <code>Double</code> to its precision. It was bound to the different value.</p>
+</li>
+<li>
+<p>A value in a <code>Map</code> property is a <code>BigInteger</code>. It was a <code>Long</code> with the different value.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Code that casts a number <code>JsonSlurper</code> returned to <code>Long</code>, or tests it with <code>instanceof Long</code>, has to expect a <code>BigInteger</code> for such an integer.</p>
 </div>
 </div>
 </div>
@@ -15458,9 +15532,34 @@ on and off, and a test task that sets one to <code>false</code> under its full n
 <p>A test that asserts the line of a GSP error asserts the line of the page instead.</p>
 </div>
 </div>
+<div class="sect3">
+<h4 id="_the_spring_security_plugin_responds_with_503_until_the_application_has_started">The Spring Security plugin responds with 503 until the application has started</h4>
+<div class="paragraph">
+<p>When the application runs in an embedded server, the Spring Security plugin now answers every request, including requests for static resources, with <code>503 Service Unavailable</code> until the application has started, that is, until every plugin has been initialized and the <code>BootStrap</code> classes have run. Previously the requests that the server received before the plugin had built its filter chains were served without any security applied. See the Requests that arrive before startup section of the Spring Security plugin&#8217;s <a href="#core-filters">Filters</a> documentation.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Requests the application sends to itself from <code>BootStrap</code> get the <code>503</code>. Send them from an <code>ApplicationRunner</code> or a listener for <code>ApplicationReadyEvent</code> instead.</p>
+</li>
+<li>
+<p>A load balancer or Kubernetes check that only tests whether the port is open passes while the plugin still answers with <code>503</code>. Point readiness checks at Spring Boot&#8217;s <code>/actuator/health/readiness</code> instead, and give that URL a rule that allows anonymous access.</p>
+</li>
+<li>
+<p>To turn this off, set <code>grails.plugin.springsecurity.rejectRequestsDuringStartup</code> to <code>false</code>. The requests received before the plugin has built the filter chains are then served without any security applied, as before, so only do this when nothing the application serves during startup needs to be secured.</p>
+</li>
+</ul>
+</div>
+</div>
 </div>
 <div class="sect2">
 <h3 id="_grails_7_0_19">Grails 7.0.19</h3>
+<div class="sect3">
+<h4 id="_length_on_the_id_in_mappingbuilder_orm_sizes_the_id_column"><code>length</code> on the id in <code>MappingBuilder.orm</code> sizes the id column</h4>
+<div class="paragraph">
+<p>As of Grails 7.0.19, with GORM for Hibernate 5, a <code>length</code> given to the identifier in <code>MappingBuilder.orm</code>, as in <code>id generator: 'assigned', length: 20</code>, sizes the id column, as it does in a <code>mapping</code> closure. Previously it was ignored, and an otherwise unconfigured string identifier column was created with the default length of 255. A column that Grails creates now has the length given, which is shorter than 255 in a case such as <code>length: 20</code> and refuses a longer identifier, and so does a foreign key column that refers to the entity. A length above 255 widens the column, a length that the declaration of the column sets itself (<code>column { length 40 }</code>) keeps the column as it is, and a string constraint or an explicit SQL type can also decide the width. Compare the generated length of each identifier and of each foreign key column with the longest identifier that the application stores before you decide to adjust or remove the mapping. To keep the previous column, remove <code>length</code> from the identifier in <code>MappingBuilder.orm</code>. No setting does it: a <code>mapping</code> closure sized the id column already, and this brings <code>MappingBuilder.orm</code> in line. The same holds for <code>MappingBuilder.define</code>, also when <code>orm</code> or <code>define</code> is imported statically.</p>
+</div>
+</div>
 <div class="sect3">
 <h4 id="_subqueries_in_mongodb_where_queries">Subqueries in MongoDB where queries</h4>
 <div class="paragraph">
@@ -15468,6 +15567,15 @@ on and off, and a test task that sets one to <code>false</code> under its full n
 </div>
 <div class="paragraph">
 <p>A comparison against a subquery that returns no row matches no row, as in SQL, where the comparison is unknown. A comparison against a subquery also leaves out a row that has no value for the property, also under <code>not</code>: <code>where { age != max(age) }</code> lists the rows whose <code>age</code> is another value than the maximum and leaves out a row with no <code>age</code>, where the literal <code>where { age != 40 }</code> lists it, so an application that replaces a literal with a subquery sees that difference. A subquery over a sum compares with the sum that MongoDB returns for the same criteria, which is <code>0</code> when no row has a value, as <code>projections { sum('age') }</code> returns it. Its negation is unknown too, so <code>not { age &gt; (an empty subquery) }</code> matches no row either. A subquery runs on the connection of its own criteria: a subquery written with <code>Person.where { }</code> or <code>avg(age).of { }</code> runs on the default connection, so for a query on another connection build the subquery with <code>withConnection</code>, as in <code>Person.where { }.withConnection('archive').property('age')</code>. A subquery used with <code>get()</code> is run too. A subquery inside an association block is not run, and behaves as before. <code>deleteAll()</code> and <code>updateAll()</code> of such a query run the subquery as well, so they select the rows a <code>list()</code> of the same query finds.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_with_schema_multi_tenancy_a_tenant_schema_that_cannot_map_an_association_fails_with_a_message_that_names_the_schema">With SCHEMA multi-tenancy, a tenant schema that cannot map an association fails with a message that names the schema</h4>
+<div class="paragraph">
+<p>As of Grails 7.0.19, with GORM for Hibernate 5 and <code>SCHEMA</code> multi-tenancy, a tenant schema whose <code>SessionFactory</code> Hibernate cannot build because an association of a <code>MultiTenant</code> entity refers to an entity that the schema does not map, such as an entity that is not <code>MultiTenant</code> and declares no datasource, fails with a message that names the schema: <code>Multi-tenancy mode SCHEMA could not map the tenant schema [t1]: An association from the table &#8230;&#8203; refers to an unmapped class: &#8230;&#8203;</code>, followed by the ways out (issue <a href="https://github.com/apache/grails-core/issues/14345">#14345</a>). Before, the message named the table and the class and not the schema.</p>
+</div>
+<div class="paragraph">
+<p>The exception is still Hibernate&#8217;s <code>MappingException</code>, at startup and from <code>addTenantForSchema</code>, with the original as its cause, so no code has to change. No application that started on 7.0.18 stops starting, and none that failed starts. A <code>hasOne</code> keeps the message of Hibernate, <code>persistent class not known</code>. Make the target <code>MultiTenant</code>, map it on every tenant schema with <code>datasource 'ALL'</code> or by naming each schema, or use the <code>DISCRIMINATOR</code> mode.</p>
 </div>
 </div>
 <div class="sect3">
@@ -15533,6 +15641,21 @@ the login form is itself rejected.</p>
 </div>
 </div>
 <div class="sect3">
+<h4 id="_bulk_deleteall_and_updateall_reject_max_and_offset">Bulk deleteAll and updateAll reject max and offset</h4>
+<div class="paragraph">
+<p>With Hibernate 5, <code>deleteAll()</code> and <code>updateAll(Map)</code> on a <code>where</code> query or a <code>DetachedCriteria</code> run one <code>delete</code> or <code>update</code> statement. The statement has no row limit, so a query that carries <code>max</code> or an <code>offset</code> other than 0 used to write to every matching row: <code>Person.where { age &gt; 18 }.max(2).deleteAll()</code> deleted all of them (issue <a href="https://github.com/apache/grails-core/issues/16832">#16832</a>). <code>deleteAll()</code> and <code>updateAll(Map)</code> now throw an <code>InvalidDataAccessResourceUsageException</code> that names the <code>max</code> or <code>offset</code> value, and write nothing. An <code>offset(0)</code> skips no rows, so a query that has only that still writes its matching rows, as before.</p>
+</div>
+<div class="paragraph">
+<p>To keep writing every matching row, as before, call <code>deleteAll()</code> or <code>updateAll(Map)</code> on the query before <code>max</code> or <code>offset</code> are applied to it; a criteria cannot drop them once they are set. To limit the rows written, select the ids first, with the limit on that query, and delete or update by id:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="predefined-type">List</span>&lt;<span class="predefined-type">Long</span>&gt; ids = Person.where { age &gt; <span class="integer">18</span> }.max(<span class="integer">2</span>).property(<span class="string"><span class="delimiter">'</span><span class="content">id</span><span class="delimiter">'</span></span>).list()
+Person.where { id <span class="keyword">in</span> ids }.deleteAll()</code></pre>
+</div>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_jaxb_4_0_10_rejects_a_doctype_and_leaves_a_number_that_does_not_fit_its_type_unset">JAXB 4.0.10 rejects a DOCTYPE and leaves a number that does not fit its type unset</h4>
 <div class="paragraph">
 <p>Grails 7.0.19 manages JAXB 4.0.10, <code>org.glassfish.jaxb:jaxb-runtime</code>, which unmarshals XML differently from 4.0.9 in
@@ -15594,6 +15717,15 @@ them without an error. When an <code>ObjectMapper</code> reads a string with suc
 <code>JsonParseException</code> in a <code>JsonMappingException</code>, as it already did for other invalid UTF-8. A <code>catch</code> of
 <code>JsonProcessingException</code> covers both. This affects only JSON that an application reads with Jackson, with an
 <code>ObjectMapper</code> of its own or through a library. Grails binds JSON requests with a parser of its own.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_selenium_and_junit_modules_get_the_versions_of_the_grails_bom_with_the_spring_dependency_management_plugin">Selenium and JUnit modules get the versions of the Grails BOM with the Spring dependency management plugin</h4>
+<div class="paragraph">
+<p>In Grails 7.0.18, the Grails BOM managed Selenium 4.38.0 and JUnit 5.13.4, with JUnit Platform 1.13.4, where Spring Boot 3.5.16 managed Selenium 4.31.0 and JUnit 5.12.2, with JUnit Platform 1.12.2. It imported <code>selenium-bom</code> and <code>junit-bom</code> after <code>spring-boot-dependencies</code>, and the Spring dependency management plugin, which the Grails Gradle plugin applies unless <code>springDependencyManagement</code> is set to <code>false</code> in the <code>grails</code> block, keeps the version of the first import that manages an artifact, as Maven does. So an application got Spring Boot&#8217;s version for each Selenium and JUnit module that both BOMs manage and the Grails BOM does not list itself: Selenium 4.31.0 for <code>selenium-api</code>, <code>selenium-remote-driver</code>, <code>selenium-support</code> and the other Selenium modules of both, and 5.12.2 or 1.12.2 for <code>junit-jupiter-migrationsupport</code>, <code>junit-platform-console</code>, <code>junit-platform-jfr</code>, <code>junit-platform-reporting</code>, <code>junit-platform-testkit</code> and <code>junit-vintage-engine</code>, next to <code>junit-jupiter</code> 5.13.4 and <code>junit-platform-launcher</code> 1.13.4. The DevTools modules of each Selenium version are in only one of the two BOMs, so they kept their versions.</p>
+</div>
+<div class="paragraph">
+<p>Grails 7.0.19 imports the platforms of the Grails BOM before <code>spring-boot-dependencies</code>, so these modules get the versions that the Grails BOM manages, as they did in a 7.0.18 build without the plugin. A Maven build that imports the Grails BOM gets them too. An application that upgrades from an earlier release compares its own dependencies, as both BOMs managed other versions there.</p>
 </div>
 </div>
 </div>
@@ -16968,7 +17100,7 @@ environments {
 <p>Build configuration is generally done via Gradle and the <code>build.gradle</code> file. Runtime configuration is by default specified in YAML in the <code>grails-app/conf/application.yml</code> file.</p>
 </div>
 <div class="paragraph">
-<p>If you prefer to use Grails 2.0-style Groovy configuration then it is possible to specify configuration using Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/#_configslurper">ConfigSlurper</a> syntax. Two Groovy configuration files are available: <code>grails-app/conf/application.groovy</code> and <code>grails-app/conf/runtime.groovy</code>:</p>
+<p>If you prefer to use Grails 2.0-style Groovy configuration then it is possible to specify configuration using Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.5/html/documentation/#_configslurper">ConfigSlurper</a> syntax. Two Groovy configuration files are available: <code>grails-app/conf/application.groovy</code> and <code>grails-app/conf/runtime.groovy</code>:</p>
 </div>
 <div class="olist arabic">
 <ol class="arabic">
@@ -17823,7 +17955,7 @@ qualified name of the artifact.</p>
 <p>Grails 3.3.x simplifies logger names. The next examples illustrate the changes:</p>
 </div>
 <div class="paragraph">
-<p><code>BookController.groovy</code> located at <code>grails-app/controllers/com/company</code> NOT annotated with <code><a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
+<p><code>BookController.groovy</code> located at <code>grails-app/controllers/com/company</code> NOT annotated with <code><a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -17842,7 +17974,7 @@ qualified name of the artifact.</p>
 </tbody>
 </table>
 <div class="paragraph">
-<p><code>BookController.groovy</code> located at <code>grails-app/controllers/com/company</code> annotated with <code><a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
+<p><code>BookController.groovy</code> located at <code>grails-app/controllers/com/company</code> annotated with <code><a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -17861,7 +17993,7 @@ qualified name of the artifact.</p>
 </tbody>
 </table>
 <div class="paragraph">
-<p><code>BookService.groovy</code> located at <code>grails-app/services/com/company</code> NOT annotated with <code><a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
+<p><code>BookService.groovy</code> located at <code>grails-app/services/com/company</code> NOT annotated with <code><a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -17880,7 +18012,7 @@ qualified name of the artifact.</p>
 </tbody>
 </table>
 <div class="paragraph">
-<p><code>BookService.groovy</code> located at <code>grails-app/services/com/company</code> annotated with <code><a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
+<p><code>BookService.groovy</code> located at <code>grails-app/services/com/company</code> annotated with <code><a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -17899,7 +18031,7 @@ qualified name of the artifact.</p>
 </tbody>
 </table>
 <div class="paragraph">
-<p><code>BookDetail.groovy</code> located at <code>src/main/groovy/com/company</code> annotated with <code><a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
+<p><code>BookDetail.groovy</code> located at <code>src/main/groovy/com/company</code> annotated with <code><a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy/util/logging/Slf4j.html">@Slf4j</a></code></p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -18737,7 +18869,7 @@ These default to <code>true</code> in Grails to preserve compatibility, which di
 <div class="sect2">
 <h3 id="_per_environment_configuration">Per Environment Configuration</h3>
 <div class="paragraph">
-<p>Grails supports the concept of per environment configuration. The <code>application.yml</code> and <code>application.groovy</code> files in the <code>grails-app/conf</code> directory can use per-environment configuration using either YAML or the syntax provided by <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/#_configslurper">ConfigSlurper</a>. As an example consider the following default <code>application.yml</code> definition provided by Grails:</p>
+<p>Grails supports the concept of per environment configuration. The <code>application.yml</code> and <code>application.groovy</code> files in the <code>grails-app/conf</code> directory can use per-environment configuration using either YAML or the syntax provided by <a href="https://docs.groovy-lang.org/5.1.5/html/documentation/#_configslurper">ConfigSlurper</a>. As an example consider the following default <code>application.yml</code> definition provided by Grails:</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -26577,7 +26709,7 @@ This technique for rendering JSON may be ok for very simple responses, but in ge
 <p>The previous section on XML and JSON responses covered simplistic examples of rendering XML and JSON responses. Whilst the XML builder used by Grails is the standard <a href="https://groovy-lang.org/processing-xml.html#_xmlparser_and_xmlslurper">XmlSlurper</a> found in Groovy.</p>
 </div>
 <div class="paragraph">
-<p>For JSON, since Grails 3.1, Grails uses Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/core-domain-specific-languages.html#_streamingjsonbuilder">StreamingJsonBuilder</a> by default and you can refer to the <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/core-domain-specific-languages.html#_streamingjsonbuilder">Groovy documentation</a> and <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/json/StreamingJsonBuilder.html">StreamingJsonBuilder</a> API documentation on how to use it.</p>
+<p>For JSON, since Grails 3.1, Grails uses Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.5/html/documentation/core-domain-specific-languages.html#_streamingjsonbuilder">StreamingJsonBuilder</a> by default and you can refer to the <a href="https://docs.groovy-lang.org/5.1.5/html/documentation/core-domain-specific-languages.html#_streamingjsonbuilder">Groovy documentation</a> and <a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy/json/StreamingJsonBuilder.html">StreamingJsonBuilder</a> API documentation on how to use it.</p>
 </div>
 
 
@@ -31690,7 +31822,7 @@ Return true if your renderer supports the given property. See the <a href="../ap
 </li>
 <li>
 <p><code>Closure renderInput(Map defaultAttributes, DomainProperty property)</code>
-Return a closure to be passed to a <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/xml/MarkupBuilder.html">MarkupBuilder</a> that renders your property</p>
+Return a closure to be passed to a <a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy/xml/MarkupBuilder.html">MarkupBuilder</a> that renders your property</p>
 </li>
 </ul>
 </div>
@@ -31730,11 +31862,11 @@ Return true if your renderer supports the given property. See the <a href="../ap
 </li>
 <li>
 <p><code>Closure renderListOutput(DomainProperty property)</code>
-Return a closure to be passed to a <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/xml/MarkupBuilder.html">MarkupBuilder</a> that renders your property in the context of a list of domain class instances</p>
+Return a closure to be passed to a <a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy/xml/MarkupBuilder.html">MarkupBuilder</a> that renders your property in the context of a list of domain class instances</p>
 </li>
 <li>
 <p><code>Closure renderOutput(DomainProperty property)</code>
-Return a closure to be passed to a <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/xml/MarkupBuilder.html">MarkupBuilder</a> that renders your property in the context of a single domain class instance</p>
+Return a closure to be passed to a <a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy/xml/MarkupBuilder.html">MarkupBuilder</a> that renders your property in the context of a single domain class instance</p>
 </li>
 </ul>
 </div>
@@ -31762,7 +31894,7 @@ domainOutputRendererRegistry.registerDomainRenderer(<span class="keyword">new</s
 
 
 <div class="paragraph">
-<p>JSON views are written in Groovy, end with the file extension <code>gson</code> and reside in the <code>grails-app/views</code> directory.  They allow rendering of JSON responses using Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/json/StreamingJsonBuilder.html">StreamingJsonBuilder</a> by providing a DSL for producing output in the JSON format. A hello world example can be seen below:</p>
+<p>JSON views are written in Groovy, end with the file extension <code>gson</code> and reside in the <code>grails-app/views</code> directory.  They allow rendering of JSON responses using Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy/json/StreamingJsonBuilder.html">StreamingJsonBuilder</a> by providing a DSL for producing output in the JSON format. A hello world example can be seen below:</p>
 </div>
 <div class="listingblock">
 <div class="title"><code>grails-app/views/hello.gson</code></div>
@@ -31781,7 +31913,7 @@ domainOutputRendererRegistry.registerDomainRenderer(<span class="keyword">new</s
 </div>
 </div>
 <div class="paragraph">
-<p>The <code>json</code> variable is an instance of <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/json/StreamingJsonBuilder.html">StreamingJsonBuilder</a>. See the <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/core-domain-specific-languages.html#_streamingjsonbuilder">documentation</a> in the Groovy user guide for more information on <code>StreamingJsonBuilder</code>.</p>
+<p>The <code>json</code> variable is an instance of <a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy/json/StreamingJsonBuilder.html">StreamingJsonBuilder</a>. See the <a href="https://docs.groovy-lang.org/5.1.5/html/documentation/core-domain-specific-languages.html#_streamingjsonbuilder">documentation</a> in the Groovy user guide for more information on <code>StreamingJsonBuilder</code>.</p>
 </div>
 <div class="paragraph">
 <p>More example usages:</p>
@@ -33746,7 +33878,7 @@ json jsonapi.render(book, [<span class="key">expand</span>: <span class="string"
 <p>The JSON Views plugin registers a bean called <code>jsonTemplateEngine</code> of type <a href="../api/grails/plugin/json/view/JsonViewTemplateEngine.html">JsonViewTemplateEngine</a>.</p>
 </div>
 <div class="paragraph">
-<p>This class is a regular Groovy <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/template-engines.html">TemplateEngine</a>, and you can use the engine to render JSON views outside the scope of an HTTP request.</p>
+<p>This class is a regular Groovy <a href="https://docs.groovy-lang.org/5.1.5/html/documentation/template-engines.html">TemplateEngine</a>, and you can use the engine to render JSON views outside the scope of an HTTP request.</p>
 </div>
 <div class="paragraph">
 <p>For example:</p>
@@ -34321,7 +34453,7 @@ Boot does, a UTC instant with millisecond precision in the default <code>GMT</co
 
 
 <div class="paragraph">
-<p>It is possible to register custom converters to change how a given class is rendered with json views. To do so, create a class that implements <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy.json.JsonGenerator.Converter.html">Converter</a>. Then you must register the class in <code>src/main/resources/META-INF/services/groovy.json.JsonGenerator$Converter</code>.</p>
+<p>It is possible to register custom converters to change how a given class is rendered with json views. To do so, create a class that implements <a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy.json.JsonGenerator.Converter.html">Converter</a>. Then you must register the class in <code>src/main/resources/META-INF/services/groovy.json.JsonGenerator$Converter</code>.</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -34462,7 +34594,7 @@ If you using the <code>log</code> variable then you will need to enabling loggin
 <p>Markup Views are written in Groovy, end with the file extension <code>gml</code> and reside in the <code>grails-app/views</code> directory.</p>
 </div>
 <div class="paragraph">
-<p>The Markup Views plugin uses Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/template-engines.html#_the_markuptemplateengine">MarkupTemplateEngine</a> and you can mostly use the <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/template-engines.html#_the_markuptemplateengine">Groovy user guide</a> as a reference for the syntax.</p>
+<p>The Markup Views plugin uses Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.5/html/documentation/template-engines.html#_the_markuptemplateengine">MarkupTemplateEngine</a> and you can mostly use the <a href="https://docs.groovy-lang.org/5.1.5/html/documentation/template-engines.html#_the_markuptemplateengine">Groovy user guide</a> as a reference for the syntax.</p>
 </div>
 <div class="paragraph">
 <p>Example Markup View:</p>
@@ -34490,7 +34622,7 @@ cars {
 </div>
 </div>
 <div class="paragraph">
-<p>For further examples see Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/template-engines.html#_the_markuptemplateengine">MarkupTemplateEngine</a> documentation.</p>
+<p>For further examples see Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.5/html/documentation/template-engines.html#_the_markuptemplateengine">MarkupTemplateEngine</a> documentation.</p>
 </div>
 <div class="paragraph">
 <p>All Markup views subclass the <a href="../api/grails/plugin/markup/view/MarkupViewTemplate.html">MarkupViewTemplate</a> class by default.</p>
@@ -34601,7 +34733,7 @@ apply <span class="key">plugin</span>: <span class="string"><span class="delimit
 
 
 <div class="paragraph">
-<p>Markup views configuration can be altered with <code>grails-app/conf/application.yml</code>. Any of the properties within the <a href="../api/grails/plugin/markup/view/MarkupViewConfiguration.html">MarkupViewConfiguration</a> class and Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/text/markup/TemplateConfiguration.html">TemplateConfiguration</a> class can be set.</p>
+<p>Markup views configuration can be altered with <code>grails-app/conf/application.yml</code>. Any of the properties within the <a href="../api/grails/plugin/markup/view/MarkupViewConfiguration.html">MarkupViewConfiguration</a> class and Groovy&#8217;s <a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy/text/markup/TemplateConfiguration.html">TemplateConfiguration</a> class can be set.</p>
 </div>
 <div class="paragraph">
 <p>For example:</p>
@@ -40053,7 +40185,7 @@ To open them in the Groovy editor in Intellij IDEA, double click on the file and
 </div>
 </div>
 <div class="paragraph">
-<p>There is an implicit <code>json</code> variable which is an instance of <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/json/StreamingJsonBuilder.html">StreamingJsonBuilder</a>.</p>
+<p>There is an implicit <code>json</code> variable which is an instance of <a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy/json/StreamingJsonBuilder.html">StreamingJsonBuilder</a>.</p>
 </div>
 <div class="paragraph">
 <p>Example usages:</p>
@@ -40066,7 +40198,7 @@ json([<span class="integer">1</span>,<span class="integer">2</span>,<span class=
 </div>
 </div>
 <div class="paragraph">
-<p>Refer to the API documentation on <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/json/StreamingJsonBuilder.html">StreamingJsonBuilder</a> for more information about what is possible.</p>
+<p>Refer to the API documentation on <a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy/json/StreamingJsonBuilder.html">StreamingJsonBuilder</a> for more information about what is possible.</p>
 </div>
 
 
@@ -44136,7 +44268,7 @@ Since Grails 3.2.8 this is not enabled by default. If you want to enable it agai
 
 
 <div class="paragraph">
-<p>Groovy is a dynamic language and by default Groovy uses a dynamic dispatch mechanism to carry out method calls and property access.  This dynamic dispatch mechanism provides a lot of flexibility and power to the language.  For example, it is possible to dynamically add methods to classes at runtime and it is possible to dynamically replace existing methods at runtime.  Features like these are important and provide a lot of power to the language.  However, there are times when you may want to disable this dynamic dispatch in favor of a more static dispatch mechanism and Groovy provides a way to do that.  The way to tell the Groovy compiler that a particular class should compiled statically is to mark the class with the <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/transform/CompileStatic.html">groovy.transform.CompileStatic</a> annotation as shown below.</p>
+<p>Groovy is a dynamic language and by default Groovy uses a dynamic dispatch mechanism to carry out method calls and property access.  This dynamic dispatch mechanism provides a lot of flexibility and power to the language.  For example, it is possible to dynamically add methods to classes at runtime and it is possible to dynamically replace existing methods at runtime.  Features like these are important and provide a lot of power to the language.  However, there are times when you may want to disable this dynamic dispatch in favor of a more static dispatch mechanism and Groovy provides a way to do that.  The way to tell the Groovy compiler that a particular class should compiled statically is to mark the class with the <a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy/transform/CompileStatic.html">groovy.transform.CompileStatic</a> annotation as shown below.</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -44151,7 +44283,7 @@ Since Grails 3.2.8 this is not enabled by default. If you want to enable it agai
 </div>
 </div>
 <div class="paragraph">
-<p>See <a href="https://docs.groovy-lang.org/5.1.4/html/documentation/#_static_compilation">these notes on Groovy static compilation</a> for more details on how <code>CompileStatic</code> works and why you might want to use it.</p>
+<p>See <a href="https://docs.groovy-lang.org/5.1.5/html/documentation/#_static_compilation">these notes on Groovy static compilation</a> for more details on how <code>CompileStatic</code> works and why you might want to use it.</p>
 </div>
 <div class="paragraph">
 <p>One limitation of using <code>CompileStatic</code> is that when you use it you give up access to the power and flexibility offered by dynamic dispatch.  For example, in Grails you would not be able to invoke a GORM dynamic finder from a class that is marked with <code>CompileStatic</code> because the compiler cannot verify that the dynamic finder method exists, because it doesn&#8217;t exist at compile time.  It may be that you want to take advantage of Groovy&#8217;s static compilation benefits without giving up access to dynamic dispatch for Grails specific things like dynamic finders and this is where <a href="../api/grails/compiler/GrailsCompileStatic.html">grails.compiler.GrailsCompileStatic</a> comes in.  <code>GrailsCompileStatic</code> behaves just like <code>CompileStatic</code> but is aware of certain Grails features and allows access to those specific features to be accessed dynamically.</p>
@@ -55367,16 +55499,25 @@ Logged in as <span class="tag">&lt;sec:username</span><span class="tag">/&gt;</s
 <div class="sect3">
 <h4 id="_requests_that_arrive_before_startup">Requests that arrive before startup</h4>
 <div class="paragraph">
-<p>While the application is starting, the plugin responds to every request with <code>503 Service Unavailable</code>. That includes a request for a static resource. Requests are allowed through only after both of these have happened, in either order: the plugin has finished <code>doWithApplicationContext()</code>, and Spring Boot has published <code>ApplicationStartedEvent</code>.</p>
+<p>When the application runs in an embedded server, the server starts accepting requests before the plugin has built the filter chains. Until the application has started, the plugin answers every request, including requests for static resources, with <code>503 Service Unavailable</code> instead of passing it on unsecured. The application has started once every plugin has been initialized and the <code>BootStrap</code> classes have run, so filters registered with <code>clientRegisterFilter()</code> in <code>BootStrap</code> are in place before the first request is let through. Requests the application sends to itself from <code>BootStrap</code> get the <code>503</code> too, so send those from an <code>ApplicationRunner</code> or a listener for <code>ApplicationReadyEvent</code> instead.</p>
 </div>
 <div class="paragraph">
-<p>The property is <code>grails.plugin.springsecurity.rejectRequestsDuringStartup</code>. It defaults to <code>true</code>. Set it to <code>false</code> to let requests through during startup:</p>
+<p>To turn this off, set <code>grails.plugin.springsecurity.rejectRequestsDuringStartup</code> to <code>false</code>:</p>
 </div>
 <div class="listingblock">
 <div class="title">Listing 82. Disabling <code>rejectRequestsDuringStartup</code></div>
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy">grails.plugin.springsecurity.rejectRequestsDuringStartup = <span class="predefined-constant">false</span></code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>The requests received before the plugin has built the filter chains are then served without any security applied, so only do this when nothing the application serves during startup needs to be secured. The plugin waits for the <code>ApplicationStartedEvent</code> that <code>SpringApplication</code> publishes, so in an application context that is started some other way it answers every request with <code>503</code>.</p>
+</div>
+<div class="paragraph">
+<p>The <code>503</code> ends when the application has started, which is before Spring Boot reports it as ready to accept traffic, because the <code>ApplicationRunner</code> and <code>CommandLineRunner</code> beans run in between. To keep traffic away from the application until it is ready, point load balancer and Kubernetes readiness checks at Spring Boot&#8217;s <code>/actuator/health/readiness</code>. A check that only tests whether the port is open passes as soon as the server starts, while the plugin still answers with <code>503</code>, and an endpoint that always returns <code>200</code> passes as soon as the plugin lets requests through.</p>
+</div>
+<div class="paragraph">
+<p>The plugin secures the readiness endpoint like any other URL, so give it a rule that allows anonymous access, for example <code>[pattern: '/actuator/health/readiness', access: ['permitAll']]</code> in <code>grails.plugin.springsecurity.controllerAnnotations.staticRules</code>. Without one, the check gets a redirect to the login page once the plugin lets requests through, which Kubernetes counts as passing even while the application is not ready. Outside Kubernetes and Cloud Foundry, enable the endpoint with <code>management.endpoint.health.probes.enabled: true</code>.</p>
 </div>
 </div>
 <div class="sect3">
@@ -70976,7 +71117,7 @@ aop {
 <p>Grails supports the notion of property placeholder configuration through an extended version of Spring&#8217;s <a href="https://docs.spring.io/spring-framework/docs/7.0.12/javadoc-api/org/springframework/beans/factory/config/PropertyPlaceholderConfigurer.html">PropertyPlaceholderConfigurer</a>.</p>
 </div>
 <div class="paragraph">
-<p>Settings defined in either <a href="https://docs.groovy-lang.org/5.1.4/html/gapi/groovy/util/ConfigSlurper.html">ConfigSlurper</a> scripts or Java properties files can be used as placeholder values for Spring configuration in <code>grails-app/conf/spring/resources.xml</code> and <code>grails-app/conf/spring/resources.groovy</code>. For example given the following entries in <code>grails-app/conf/application.groovy</code> (or an externalized config):</p>
+<p>Settings defined in either <a href="https://docs.groovy-lang.org/5.1.5/html/gapi/groovy/util/ConfigSlurper.html">ConfigSlurper</a> scripts or Java properties files can be used as placeholder values for Spring configuration in <code>grails-app/conf/spring/resources.xml</code> and <code>grails-app/conf/spring/resources.groovy</code>. For example given the following entries in <code>grails-app/conf/application.groovy</code> (or an externalized config):</p>
 </div>
 <div class="listingblock">
 <div class="content">
