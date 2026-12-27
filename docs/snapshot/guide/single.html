@@ -11443,6 +11443,50 @@ that were added to the descriptor by hand.</p>
 </div>
 </div>
 <div class="sect3">
+<h4 id="_in_memory_datastore_a_block_on_an_association_that_is_mapped_under_another_key">In-memory datastore: a block on an association that is mapped under another key</h4>
+<div class="paragraph">
+<p>With the in-memory datastore of GORM, the one that unit tests use, an association block in a criteria query, such as <code>Owner.createCriteria().list { holder { eq('name', 'h1') } }</code>, read the association under its property name, so it found no owner when the mapping stored the association under another key, as in <code>static mapping = { holder key: 'stored_holder' }</code> (issue <a href="https://github.com/apache/grails-core/issues/17112">#17112</a>). As of Grails 8.0.3 it reads the association under the key of its mapping, as any other property is read.</p>
+</div>
+<div class="paragraph">
+<p>The same query before and after, with two owners whose holders are named <code>h1</code> and <code>h2</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="predefined-type">Owner</span>.createCriteria().list { holder { eq(<span class="string"><span class="delimiter">'</span><span class="content">name</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">h1</span><span class="delimiter">'</span></span>) } }*.label
+<span class="comment">// before: [], the association was looked up under `holder`</span>
+<span class="comment">// as of 8.0.3: ['o1']</span></code></pre>
+</div>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A unit test that expected that query to return no owners, and passed for that reason, now finds the owners the block matches. Search the tests for association blocks on an association with a <code>key</code> in its mapping.</p>
+</li>
+<li>
+<p>A query on associations without a <code>key</code> in their mapping, and an owner without a holder, give the same results as before.</p>
+</li>
+<li>
+<p>In a block on any association, <code>ilike</code> no longer throws when the property of the associated entity is null or not a string.</p>
+</li>
+<li>
+<p>A negated block, such as <code>holder { not { eq('name', 'h1') } }</code>, on an association with a <code>key</code> returned every owner. It now leaves out the matching ones, so a test on such a block may get fewer owners.</p>
+</li>
+<li>
+<p>On the other side of a <code>hasOne</code> whose child maps the property under a <code>key</code>, a child linked or moved to another parent only by saving the parent may keep its old stored key. An association block now answers from that key, as <code>findAllBy</code> does.</p>
+</li>
+<li>
+<p>Inside a block, <code>eq</code> and <code>ne</code> on another entity, such as <code>holder { ne('town', townA) }</code>, do not compare correctly: <code>eq</code> matches nothing and <code>ne</code> matches owners it should exclude. An association without a <code>key</code> already did this. Through an association with a <code>key</code>, <code>ne</code> returned no owners before and now returns them.</p>
+</li>
+<li>
+<p>A block that holds another association block behaves as before. Do not rely on its result through an association with a <code>key</code> in its mapping.</p>
+</li>
+<li>
+<p>There is no setting to restore the earlier results.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_length_on_the_id_in_mappingbuilder_orm_sizes_the_id_column_with_hibernate_5"><code>length</code> on the id in <code>MappingBuilder.orm</code> sizes the id column with Hibernate 5</h4>
 <div class="paragraph">
 <p>As of Grails 8.0.3, with GORM for Hibernate 5, a <code>length</code> given to the identifier in <code>MappingBuilder.orm</code>, as in <code>id generator: 'assigned', length: 20</code>, sizes the id column, as it does in a <code>mapping</code> closure. Previously it was ignored, and an otherwise unconfigured string identifier column was created with the default length of 255. A column that Grails creates now has the length given, which is shorter than 255 in a case such as <code>length: 20</code> and refuses a longer identifier, and so does a foreign key column that refers to the entity. A length above 255 widens the column, a length that the declaration of the column sets itself (<code>column { length 40 }</code>) keeps the column as it is, and a string constraint or an explicit SQL type can also decide the width. Compare the generated length of each identifier and of each foreign key column with the longest identifier that the application stores before you decide to adjust or remove the mapping. To keep the previous column, remove <code>length</code> from the identifier in <code>MappingBuilder.orm</code>. No setting does it: a <code>mapping</code> closure sized the id column already, and this brings <code>MappingBuilder.orm</code> in line. The same holds for <code>MappingBuilder.define</code>, also when <code>orm</code> or <code>define</code> is imported statically.</p>
@@ -11455,6 +11499,37 @@ that were added to the descriptor by hand.</p>
 </div>
 <div class="paragraph">
 <p>The exception is still Hibernate&#8217;s <code>MappingException</code>, at startup and from <code>addTenantForSchema</code>, with the original as its cause, so no code has to change. No application that started on 8.0.2 stops starting, and none that failed starts. A <code>hasOne</code> keeps the message of Hibernate, <code>persistent class not known</code>. Make the target <code>MultiTenant</code>, map it on every tenant schema with <code>datasource 'ALL'</code> or by naming each schema, or use the <code>DISCRIMINATOR</code> mode.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_cascadevalidate_that_names_no_mode_is_refused_when_the_mapping_is_read">A cascadeValidate that names no mode is refused when the mapping is read</h4>
+<div class="paragraph">
+<p><code>cascadeValidate</code> is one of <code>default</code>, <code>none</code>, <code>owned</code> or <code>dirty</code>, in any letter case. As of Grails 8.0.3, a value that names none of them, such as <code>true</code>, <code>false</code>, an empty string or a misspelling, is refused when the mapping is read, and the application fails to start with <code>cascadeValidate must be one of default, none, owned or dirty, but was 'true'</code>. With GORM for Hibernate 5 and the other GORM datastores, such as MongoDB, this holds in a <code>mapping</code> block, in <code>MappingBuilder.define</code> and in the global default, <code>grails.gorm.default.mapping</code>. With GORM for Hibernate 7, it holds in <code>MappingBuilder.define</code>, and for <code>true</code> and <code>false</code> in a <code>mapping</code> block and in the global default, where Hibernate 7 reads <code>cascadeValidate</code> only as a Boolean and ignores a String, as before.</p>
+</div>
+<div class="paragraph">
+<p>Before, such a value was not checked when the mapping was read:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>On an association, <code>validate()</code> failed with <code>No enum constant &#8230;&#8203;CascadeValidateType.TRUE</code> when validation reached it: at every validation of the owner of a <code>hasMany</code>, and whenever a to-one was set. Such an application now fails at startup instead.</p>
+</li>
+<li>
+<p>Where validation never reached the value, the application ran, and now fails to start: on a to-one that was null at every validation, on an entity that was never validated or was validated with <code>deepValidate: false</code>, and on the <code>id</code> or a property that is not an association in a <code>mapping</code> block. <code>MappingBuilder.define</code> still reads the <code>id</code> entry without checking it.</p>
+</li>
+<li>
+<p>A GString that names no mode was ignored in <code>MappingBuilder.define</code> and in the <code>mapping</code> block of the other GORM datastores, such as MongoDB, and is refused now. In a Hibernate 5 <code>mapping</code> block it was stored like a String.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Name one of the four modes, or remove the option to get the default. A value that names a mode is read as before, however it is written.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_the_total_of_a_paged_criteria_with_groupproperty_counts_the_groups_with_hibernate_5">The total of a paged criteria with groupProperty counts the groups with Hibernate 5</h4>
+<div class="paragraph">
+<p>As of Grails 8.0.3, with Hibernate 5, the <code>totalCount</code> of a paged criteria result that uses a <code>groupProperty</code> projection, for example <code>Item.createCriteria().list(max: 10) { projections { groupProperty('city') } }</code>, is the number of groups, as the page it belongs to is. Previously it was the number of rows before grouping, so a page of 3 groups from 6 rows reported a total of 6. Code that paged through such a result by <code>totalCount</code> now stops after the last group, and code that worked around the larger number needs no workaround for a criteria. A page of a <code>where</code> query or a <code>DetachedCriteria</code> still counts the rows, so keep a workaround there. Criteria without a grouping projection count rows as before, and so does a grouping that is set on the criteria of an association (a nested <code>createCriteria</code>) or a criteria whose root is an interface that one mapped class implements. A criteria whose root is an interface that several unrelated mapped classes implement keeps the count that earlier releases gave: Hibernate runs one count for each implementing class, so reading <code>totalCount</code> can return the count of one of them, or fail with an exception, as it did before.</p>
 </div>
 </div>
 <div class="sect3">
@@ -15555,6 +15630,50 @@ on and off, and a test task that sets one to <code>false</code> under its full n
 <div class="sect2">
 <h3 id="_grails_7_0_19">Grails 7.0.19</h3>
 <div class="sect3">
+<h4 id="_in_memory_datastore_a_block_on_an_association_that_is_mapped_under_another_key">In-memory datastore: a block on an association that is mapped under another key</h4>
+<div class="paragraph">
+<p>With the in-memory datastore of GORM, the one that unit tests use, an association block in a criteria query, such as <code>Owner.createCriteria().list { holder { eq('name', 'h1') } }</code>, read the association under its property name, so it found no owner when the mapping stored the association under another key, as in <code>static mapping = { holder key: 'stored_holder' }</code> (issue <a href="https://github.com/apache/grails-core/issues/17112">#17112</a>). As of Grails 7.0.19 it reads the association under the key of its mapping, as any other property is read.</p>
+</div>
+<div class="paragraph">
+<p>The same query before and after, with two owners whose holders are named <code>h1</code> and <code>h2</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="predefined-type">Owner</span>.createCriteria().list { holder { eq(<span class="string"><span class="delimiter">'</span><span class="content">name</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">h1</span><span class="delimiter">'</span></span>) } }*.label
+<span class="comment">// before: [], the association was looked up under `holder`</span>
+<span class="comment">// as of 7.0.19: ['o1']</span></code></pre>
+</div>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A unit test that expected that query to return no owners, and passed for that reason, now finds the owners the block matches. Search the tests for association blocks on an association with a <code>key</code> in its mapping.</p>
+</li>
+<li>
+<p>A query on associations without a <code>key</code> in their mapping, and an owner without a holder, give the same results as before.</p>
+</li>
+<li>
+<p>In a block on any association, <code>ilike</code> no longer throws when the property of the associated entity is null or not a string.</p>
+</li>
+<li>
+<p>A negated block, such as <code>holder { not { eq('name', 'h1') } }</code>, on an association with a <code>key</code> returned every owner. It now leaves out the matching ones, so a test on such a block may get fewer owners.</p>
+</li>
+<li>
+<p>On the other side of a <code>hasOne</code> whose child maps the property under a <code>key</code>, a child linked or moved to another parent only by saving the parent may keep its old stored key. An association block now answers from that key, as <code>findAllBy</code> does.</p>
+</li>
+<li>
+<p>Inside a block, <code>eq</code> and <code>ne</code> on another entity, such as <code>holder { ne('town', townA) }</code>, do not compare correctly: <code>eq</code> matches nothing and <code>ne</code> matches owners it should exclude. An association without a <code>key</code> already did this. Through an association with a <code>key</code>, <code>ne</code> returned no owners before and now returns them.</p>
+</li>
+<li>
+<p>A block that holds another association block behaves as before. Do not rely on its result through an association with a <code>key</code> in its mapping.</p>
+</li>
+<li>
+<p>There is no setting to restore the earlier results.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_length_on_the_id_in_mappingbuilder_orm_sizes_the_id_column"><code>length</code> on the id in <code>MappingBuilder.orm</code> sizes the id column</h4>
 <div class="paragraph">
 <p>As of Grails 7.0.19, with GORM for Hibernate 5, a <code>length</code> given to the identifier in <code>MappingBuilder.orm</code>, as in <code>id generator: 'assigned', length: 20</code>, sizes the id column, as it does in a <code>mapping</code> closure. Previously it was ignored, and an otherwise unconfigured string identifier column was created with the default length of 255. A column that Grails creates now has the length given, which is shorter than 255 in a case such as <code>length: 20</code> and refuses a longer identifier, and so does a foreign key column that refers to the entity. A length above 255 widens the column, a length that the declaration of the column sets itself (<code>column { length 40 }</code>) keeps the column as it is, and a string constraint or an explicit SQL type can also decide the width. Compare the generated length of each identifier and of each foreign key column with the longest identifier that the application stores before you decide to adjust or remove the mapping. To keep the previous column, remove <code>length</code> from the identifier in <code>MappingBuilder.orm</code>. No setting does it: a <code>mapping</code> closure sized the id column already, and this brings <code>MappingBuilder.orm</code> in line. The same holds for <code>MappingBuilder.define</code>, also when <code>orm</code> or <code>define</code> is imported statically.</p>
@@ -15576,6 +15695,31 @@ on and off, and a test task that sets one to <code>false</code> under its full n
 </div>
 <div class="paragraph">
 <p>The exception is still Hibernate&#8217;s <code>MappingException</code>, at startup and from <code>addTenantForSchema</code>, with the original as its cause, so no code has to change. No application that started on 7.0.18 stops starting, and none that failed starts. A <code>hasOne</code> keeps the message of Hibernate, <code>persistent class not known</code>. Make the target <code>MultiTenant</code>, map it on every tenant schema with <code>datasource 'ALL'</code> or by naming each schema, or use the <code>DISCRIMINATOR</code> mode.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_cascadevalidate_that_names_no_mode_is_refused_when_the_mapping_is_read">A cascadeValidate that names no mode is refused when the mapping is read</h4>
+<div class="paragraph">
+<p><code>cascadeValidate</code> is one of <code>default</code>, <code>none</code>, <code>owned</code> or <code>dirty</code>, in any letter case. As of Grails 7.0.19, a value that names none of them, such as <code>true</code>, <code>false</code>, an empty string or a misspelling, is refused when the mapping is read, and the application fails to start with <code>cascadeValidate must be one of default, none, owned or dirty, but was 'true'</code>. This holds in a <code>mapping</code> block, in <code>MappingBuilder.define</code> and in the global default, <code>grails.gorm.default.mapping</code>.</p>
+</div>
+<div class="paragraph">
+<p>Before, such a value was not checked when the mapping was read:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>On an association, <code>validate()</code> failed with <code>No enum constant &#8230;&#8203;CascadeValidateType.TRUE</code> when validation reached it: at every validation of the owner of a <code>hasMany</code>, and whenever a to-one was set. Such an application now fails at startup instead.</p>
+</li>
+<li>
+<p>Where validation never reached the value, the application ran, and now fails to start: on a to-one that was null at every validation, on an entity that was never validated or was validated with <code>deepValidate: false</code>, and on the <code>id</code> or a property that is not an association in a <code>mapping</code> block. <code>MappingBuilder.define</code> still reads the <code>id</code> entry without checking it.</p>
+</li>
+<li>
+<p>A GString that names no mode was ignored in <code>MappingBuilder.define</code> and in the <code>mapping</code> block of the other GORM datastores, such as MongoDB, and is refused now. In a Hibernate <code>mapping</code> block it was stored like a String.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Name one of the four modes, or remove the option to get the default. A value that names a mode is read as before, however it is written.</p>
 </div>
 </div>
 <div class="sect3">
@@ -15638,6 +15782,16 @@ names the bean and the cause.</p>
 the login form is itself rejected.</p>
 </li>
 </ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_the_total_of_a_paged_criteria_with_groupproperty_counts_the_groups">The total of a paged criteria with groupProperty counts the groups</h4>
+<div class="paragraph">
+<p>With Hibernate 5, the <code>totalCount</code> of a paged criteria result that uses a <code>groupProperty</code> projection, for example
+<code>Item.createCriteria().list(max: 10) { projections { groupProperty('city') } }</code>, is now the number of groups, as the page it
+belongs to is. Previously it was the number of rows before grouping, so a page of 3 groups from 6 rows reported a total of 6.
+Code that paged through such a result by <code>totalCount</code> now stops after the last group, and code that worked around the
+larger number needs no workaround for a criteria. A page of a <code>where</code> query or a <code>DetachedCriteria</code> still counts the rows, so keep a workaround there. Criteria without a grouping projection count rows as before, and so does a grouping that is set on the criteria of an association (a nested <code>createCriteria</code>) or a criteria whose root is an interface that one mapped class implements. A criteria whose root is an interface that several unrelated mapped classes implement keeps the count that 7.0.x gave: Hibernate runs one count for each implementing class, so reading <code>totalCount</code> can return the count of one of them, or fail with an exception, as it did before.</p>
 </div>
 </div>
 <div class="sect3">
