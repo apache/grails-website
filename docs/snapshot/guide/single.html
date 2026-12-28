@@ -11581,6 +11581,24 @@ Person.where { id <span class="keyword">in</span> ids }.deleteAll()</code></pre>
 <p>The declarations for Sybase ASE and Db2 for z/OS are not changed and are not tested on a server, so an <code>rlike</code> query can still fail there.</p>
 </div>
 </div>
+<div class="sect3">
+<h4 id="_query_arguments_reach_criteria_queries_and_a_criteria_get_is_unique">Query Arguments Reach Criteria Queries, and a Criteria get Is Unique</h4>
+<div class="paragraph">
+<p>With Hibernate 7, the <code>readOnly</code>, <code>fetchSize</code>, <code>timeout</code> and <code>flushMode</code> arguments were applied to HQL queries but a criteria query dropped them: <code>Person.where { age &gt; 18 }.list(readOnly: true)</code>, <code>Person.findAll(readOnly: true) { age &gt; 18 }</code>, <code>Person.findAllByAge(18, [readOnly: true])</code> and <code>Person.withCriteria(readOnly: true) { gt('age', 18) }</code> loaded modifiable entities, and <code>flushMode: 'MANUAL'</code> still flushed pending changes first (issue <a href="https://github.com/apache/grails-core/issues/16808">#16808</a>). Every query entry point now reads these arguments the same way, as it did with Hibernate 5. A value that is not a whole number, such as <code>fetchSize: 'lots'</code>, throws a <code>NumberFormatException</code> (an <code>IllegalArgumentException</code>) that names the argument. The <code>flushMode</code> values are <code>MANUAL</code>, <code>COMMIT</code> and <code>ALWAYS</code>; <code>AUTO</code> follows the session.</p>
+</div>
+<div class="paragraph">
+<p><code>createCriteria().get { &#8230;&#8203; }</code> is the unique result of the criteria, as the reference describes it and as it is with Hibernate 5. With Hibernate 7 on 8.0.0 it returned the first of several matching rows; it now throws a <code>NonUniqueResultException</code> when several rows match, and returns the row or <code>null</code> otherwise. To keep getting the first row, limit the criteria and order it:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy">Person.createCriteria().get {
+    gt(<span class="string"><span class="delimiter">'</span><span class="content">age</span><span class="delimiter">'</span></span>, <span class="integer">18</span>)
+    order(<span class="string"><span class="delimiter">'</span><span class="content">age</span><span class="delimiter">'</span></span>, <span class="string"><span class="delimiter">'</span><span class="content">asc</span><span class="delimiter">'</span></span>)
+    maxResults(<span class="integer">1</span>)
+}</code></pre>
+</div>
+</div>
+</div>
 </div>
 
 
