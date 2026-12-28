@@ -11573,6 +11573,60 @@ Person.where { id <span class="keyword">in</span> ids }.deleteAll()</code></pre>
 </div>
 </div>
 <div class="sect3">
+<h4 id="_an_enum_stored_as_a_string_takes_the_length_of_its_maxsize_constraint_with_hibernate_7">An enum stored as a string takes the length of its maxSize constraint with Hibernate 7</h4>
+<div class="paragraph">
+<p>With Hibernate 7, an enum property stored as a string ignored a <code>maxSize</code> constraint, so its column had the default
+length of a <code>VARCHAR</code> while a <code>String</code> property honoured the constraint. For a scalar enum property with the <code>default</code> or the
+<code>string</code> <code>enumType</code>, the generated column now takes the length of its <code>maxSize</code>, as a <code>String</code> property does. For example, on PostgreSQL
+an enum whose constant names are shorter than 100 characters, with <code>maxSize: 100</code> and no column length of its own, is now created as
+<code>VARCHAR(100)</code> and not <code>VARCHAR(255)</code>.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A <code>maxSize</code> shorter than the longest constant name does not validate an enum, so the column is made as long as the longest name,
+and no value of the enum fails at the database. That floor applies when a <code>maxSize</code> is set: an <code>inList</code> of enum constants alone does
+not size the column, so an enum that has only an <code>inList</code> keeps the default length (<code>VARCHAR(255)</code> on PostgreSQL), as the
+constraint binder ignores the values of an enum.</p>
+</li>
+<li>
+<p>A column length that the property sets itself in its <code>column</code> mapping is not replaced: it applies as it did.</p>
+</li>
+<li>
+<p>An enum with the <code>ordinal</code> or <code>identity</code> <code>enumType</code>, or with a <code>type</code> of its own, is not changed.</p>
+</li>
+<li>
+<p>The <code>maxSize</code> of a collection of enum values is the number of its values, and an <code>inList</code> of a collection lists whole collections, so
+neither sets the length of the column of one value, as before.</p>
+</li>
+<li>
+<p>The length only shows in a schema that Hibernate creates or updates, and only where the dialect declares the column with a <code>VARCHAR</code>: a
+database whose dialect declares the column with a native <code>enum</code> type has no length to show. An application that manages its schema by
+hand or with a migration tool keeps the columns it has.</p>
+</li>
+<li>
+<p>With <code>hbm2ddl.auto: update</code>, the schema update of Hibernate compares the length of an existing column with the one the mapping asks
+for and alters the column: on PostgreSQL an existing <code>VARCHAR(255)</code> becomes <code>VARCHAR(20)</code> for an enum that now has <code>maxSize: 20</code>, and
+the alteration fails when the column holds a value that is longer. An application that recreates its schema, compares the generated DDL
+with its migrations, or runs the update sees the shorter column.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>To keep the width an enum column has, give the column the length in the <code>column</code> mapping of the property, which is not replaced, or
+leave the <code>maxSize</code> out of the constraints of the enum.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_with_hibernate_5_rlike_on_cockroachdb_with_its_dialect_is_a_regular_expression">With Hibernate 5, <code>rlike</code> on CockroachDB with its dialect is a regular expression</h4>
+<div class="paragraph">
+<p>With GORM for Hibernate 5 and <code>CockroachDB192Dialect</code> configured, Grails 8.0.1 and 8.0.2 render <code>rlike</code> as <code>like</code>. As of Grails 8.0.3 it matches with the case-insensitive regular expression operator <code>~*</code>, as it already does when Hibernate detects the database as PostgreSQL. The same query can therefore return different rows: <code>rlike('ABC%')</code> matched every text that starts with <code>ABC</code>, and now matches the texts that contain <code>abc%</code> in any case, because <code>%</code> and <code>_</code> are literal characters in a regular expression. A plain pattern such as <code>rlike('abc')</code> matched the text <code>abc</code> only, and now matches every text that contains it, in any case. Regular expression metacharacters such as <code>+</code>, <code>.</code> and <code>^</code> keep their regex meaning, so <code>rlike('A+B')</code> now matches <code>AAB</code> and not the text <code>A+B</code>.</p>
+</div>
+<div class="paragraph">
+<p>To keep matching wildcards, use <code>like</code> or a <code>Like</code> finder instead of <code>rlike</code>. No setting restores the earlier result, and Hibernate 7 is unchanged: it renders <code>rlike</code> as <code>like</code> on CockroachDB.</p>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_with_hibernate_7_rlike_runs_on_sql_server">With Hibernate 7, <code>rlike</code> runs on SQL Server</h4>
 <div class="paragraph">
 <p>SQL Server has no regular expression operator that Grails uses, so <code>rlike</code> falls back to <code>like</code> there. With Hibernate 7 such a query threw <code>Incorrect syntax near '='</code>. It now runs, <code>%</code>, <code>_</code> and bracket expressions such as <code>[12]</code>, <code>[a-z]</code> and <code>[^12]</code> are its wildcards, so <code>rlike('code', 'KIT[12]')</code> in a criteria matches <code>KIT1</code> and <code>KIT2</code> and not the text <code>KIT[12]</code>, and a row whose value is null is left out of a negated <code>rlike</code>, as it is of a negated <code>like</code>.</p>
@@ -11597,6 +11651,28 @@ Person.where { id <span class="keyword">in</span> ids }.deleteAll()</code></pre>
     maxResults(<span class="integer">1</span>)
 }</code></pre>
 </div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_the_totalcount_of_a_grouped_criteria_counts_the_groups_with_hibernate_7">The totalCount of a Grouped Criteria Counts the Groups With Hibernate 7</h4>
+<div class="paragraph">
+<p>With Hibernate 7, the <code>totalCount</code> of a paged criteria query that uses <code>groupProperty</code> projections was a count of every row, not of the groups the page lists, so it disagreed with the page it belonged to: <code>Order.createCriteria().list(max: 10) { projections { groupProperty('status') } }</code> listed 3 groups of 6 rows and reported a <code>totalCount</code> of 6, and a page navigation built on it showed pages that were empty.</p>
+</div>
+<div class="paragraph">
+<p>As of Grails 8.0.3 the <code>totalCount</code> is the number of groups. The database counts the groups, and they are not read into memory. A criteria without a group projection counts as before.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Code that read the <code>totalCount</code> of a grouped page as the number of rows now gets the number of groups. To get the rows, count them with a criteria that has no group projection, such as <code>Order.createCriteria().count { eq('status', 'OPEN') }</code>, or with <code>Order.count()</code>.</p>
+</li>
+<li>
+<p>Code that builds a page navigation from the <code>totalCount</code> needs no change: it now matches the pages of the grouped list.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>No compatibility setting is needed: the earlier total did not match the list that it came with, so no application could use it to page through the groups.</p>
 </div>
 </div>
 </div>
