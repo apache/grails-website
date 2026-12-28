@@ -11266,6 +11266,12 @@ that were added to the descriptor by hand.</p>
 <div class="sect2">
 <h3 id="grails-8-0-2">Grails 8.0.2</h3>
 <div class="sect3">
+<h4 id="_lazy_proxies_for_database_and_schema_tenants">Lazy proxies for database and schema tenants</h4>
+<div class="paragraph">
+<p>With Hibernate 7 in <code>DATABASE</code> or <code>SCHEMA</code> mode, <code>load(id)</code> and <code>proxy(id)</code> again return a lazy reference. A missing row now yields a proxy and can fail when the proxy is initialized. If you use a null check to detect a missing row, call <code>get(id)</code> for an immediate lookup. In <code>DISCRIMINATOR</code> mode both methods still query within the current tenant. There is no compatibility setting because this restores the original lazy-loading contract.</p>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_subqueries_in_mongodb_where_queries">Subqueries in MongoDB where queries</h4>
 <div class="paragraph">
 <p>MongoDB now runs a subquery used on the right of a comparison or in <code>inList</code> / <code>notIn</code>, including aggregate subqueries such as <code>Person.where { age &gt; avg(age) }</code>. It previously compared the subquery object instead of its result. <code>deleteAll()</code> and <code>updateAll()</code> now select the same rows as the corresponding read; in particular, <code>where { age != max(age) }.deleteAll()</code> previously deleted every row.</p>
@@ -11504,7 +11510,7 @@ that were added to the descriptor by hand.</p>
 <div class="sect3">
 <h4 id="_a_cascadevalidate_that_names_no_mode_is_refused_when_the_mapping_is_read">A cascadeValidate that names no mode is refused when the mapping is read</h4>
 <div class="paragraph">
-<p><code>cascadeValidate</code> is one of <code>default</code>, <code>none</code>, <code>owned</code> or <code>dirty</code>, in any letter case. As of Grails 8.0.3, a value that names none of them, such as <code>true</code>, <code>false</code>, an empty string or a misspelling, is refused when the mapping is read, and the application fails to start with <code>cascadeValidate must be one of default, none, owned or dirty, but was 'true'</code>. With GORM for Hibernate 5 and the other GORM datastores, such as MongoDB, this holds in a <code>mapping</code> block, in <code>MappingBuilder.define</code> and in the global default, <code>grails.gorm.default.mapping</code>. With GORM for Hibernate 7, it holds in <code>MappingBuilder.define</code>, and for <code>true</code> and <code>false</code> in a <code>mapping</code> block and in the global default, where Hibernate 7 reads <code>cascadeValidate</code> only as a Boolean and ignores a String, as before.</p>
+<p><code>cascadeValidate</code> is one of <code>default</code>, <code>none</code>, <code>owned</code> or <code>dirty</code>, in any letter case. As of Grails 8.0.3, a value that names none of them, such as <code>true</code>, <code>false</code>, an empty string or a misspelling, is refused when the mapping is read, and the application fails to start with <code>cascadeValidate must be one of default, none, owned or dirty, but was 'true'</code>. With GORM for Hibernate 5, GORM for Hibernate 7 and the other GORM datastores, such as MongoDB, this holds in a <code>mapping</code> block, in <code>MappingBuilder.define</code> and in the global default, <code>grails.gorm.default.mapping</code>.</p>
 </div>
 <div class="paragraph">
 <p>Before, such a value was not checked when the mapping was read:</p>
@@ -11518,7 +11524,7 @@ that were added to the descriptor by hand.</p>
 <p>Where validation never reached the value, the application ran, and now fails to start: on a to-one that was null at every validation, on an entity that was never validated or was validated with <code>deepValidate: false</code>, and on the <code>id</code> or a property that is not an association in a <code>mapping</code> block. <code>MappingBuilder.define</code> still reads the <code>id</code> entry without checking it.</p>
 </li>
 <li>
-<p>A GString that names no mode was ignored in <code>MappingBuilder.define</code> and in the <code>mapping</code> block of the other GORM datastores, such as MongoDB, and is refused now. In a Hibernate 5 <code>mapping</code> block it was stored like a String.</p>
+<p>A GString that names no mode was ignored in <code>MappingBuilder.define</code> and in the <code>mapping</code> block of the other GORM datastores, such as MongoDB, and is refused now. In a Hibernate 5 <code>mapping</code> block it was stored like a String. In a Hibernate 7 <code>mapping</code> block it was ignored, and is refused now.</p>
 </li>
 </ul>
 </div>
@@ -11570,6 +11576,34 @@ Person.where { id <span class="keyword">in</span> ids }.deleteAll()</code></pre>
 </div>
 <div class="paragraph">
 <p>Code that casts a number <code>JsonSlurper</code> returned to <code>Long</code>, or tests it with <code>instanceof Long</code>, has to expect a <code>BigInteger</code> for such an integer.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_named_cascadevalidate_mode_is_kept_with_hibernate_7">A Named <code>cascadeValidate</code> Mode Is Kept With Hibernate 7</h4>
+<div class="paragraph">
+<p>With Hibernate 7, a <code>cascadeValidate</code> that was given as a name, <code>none</code>, <code>default</code>, <code>dirty</code> or <code>owned</code>, in the default mapping (<code>'*'(cascadeValidate: 'dirty')</code> in <code>grails.gorm.default.mapping</code>) or on an association, was dropped by the mapping builder, so every association was validated in the <code>default</code> way. Only a <code>Boolean</code> was kept. The setting is documented, and Hibernate 5 honours it.</p>
+</div>
+<div class="paragraph">
+<p>As of Grails 8.0.3, Hibernate 7 keeps the named mode, as Hibernate 5 does, so <code>validate()</code> of an owner follows it:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>With <code>dirty</code>, a referenced instance whose changes are tracked and that has none is not validated, so an owner whose referenced instance breaks a constraint now passes <code>validate()</code>. A new referenced instance is validated.</p>
+</li>
+<li>
+<p>With <code>none</code>, the constraints of the referenced instance are not evaluated through the owner.</p>
+</li>
+<li>
+<p>With <code>owned</code>, they are evaluated for the referenced instances that the owner owns, as <code>belongsTo</code> makes them.</p>
+</li>
+<li>
+<p>A <code>Boolean</code>, and a name that is none of the four modes, are refused when the mapping is read, so the application does not start. Hibernate 7 ignored such a name before. See "A cascadeValidate that names no mode is refused when the mapping is read".</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>No compatibility setting is needed: this restores the Hibernate 5 result for an option that is documented and that Hibernate 7 ignored. To keep the result of Grails 8.0.0 to 8.0.2 with Hibernate 7, leave the named mode out of the default mapping and the association, or set it to <code>default</code>.</p>
 </div>
 </div>
 <div class="sect3">
