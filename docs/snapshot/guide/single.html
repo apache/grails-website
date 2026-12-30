@@ -11449,6 +11449,47 @@ that were added to the descriptor by hand.</p>
 </div>
 </div>
 <div class="sect3">
+<h4 id="_saving_a_detached_mongodb_instance_with_an_assigned_identifier">Saving a detached MongoDB instance with an assigned identifier</h4>
+<div class="paragraph">
+<p>With <code>id generator: 'assigned'</code>, GORM for MongoDB inserted an instance that the session did not hold, so saving an instance that was loaded in another session failed with a duplicate key error (issue <a href="https://github.com/apache/grails-core/issues/14511">#14511</a>). As of Grails 8.0.3, <code>save()</code> and <code>merge()</code> update such an instance when it has a <code>version</code> and its row is stored:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>An instance whose row was changed since it was read throws an <code>OptimisticLockingException</code>. GORM manages the <code>version</code>: setting it in application code is not supported.</p>
+</li>
+<li>
+<p>A multi-tenant entity with <code>DISCRIMINATOR</code> multi-tenancy is inserted, as before, because its tenants share a collection.</p>
+</li>
+<li>
+<p>Saving a detached instance inside <code>withDatabase</code> or <code>withCollection</code>, or after <code>useDatabase</code> or <code>useCollection</code>, inserts it, as before. Under another tenant with a database per tenant, it updates the row with its identifier and version there, and inserts it where there is none.</p>
+</li>
+<li>
+<p>An entity with <code>version false</code> or an unacknowledged write concern is inserted, as before.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>An insert that is rejected or vetoed now leaves the <code>version</code> as it was, instead of <code>0</code>.</p>
+</div>
+<div class="paragraph">
+<p>With a <code>version</code> and <code>id generator: 'assigned'</code>, an instance that the session holds also behaves differently after a failed write:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>An instance whose insert was rejected as a duplicate, saved again in the same session, updated the stored row with the same identifier. It is now inserted again, and rejected again.</p>
+</li>
+<li>
+<p>An instance whose update failed with an <code>OptimisticLockingException</code>, saved again, wrote over the other change. It now fails again.</p>
+</li>
+<li>
+<p>When a flush fails, an instance whose update was not confirmed gets its old <code>version</code> back, also one whose row was written, as when another instance of its class was stale. Saving that instance again throws an <code>OptimisticLockingException</code> until it is read again. It used to save.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_in_memory_datastore_a_block_on_an_association_that_is_mapped_under_another_key">In-memory datastore: a block on an association that is mapped under another key</h4>
 <div class="paragraph">
 <p>With the in-memory datastore of GORM, the one that unit tests use, an association block in a criteria query, such as <code>Owner.createCriteria().list { holder { eq('name', 'h1') } }</code>, read the association under its property name, so it found no owner when the mapping stored the association under another key, as in <code>static mapping = { holder key: 'stored_holder' }</code> (issue <a href="https://github.com/apache/grails-core/issues/17112">#17112</a>). As of Grails 8.0.3 it reads the association under the key of its mapping, as any other property is read.</p>
@@ -11488,6 +11529,31 @@ that were added to the descriptor by hand.</p>
 </li>
 <li>
 <p>There is no setting to restore the earlier results.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_gorm_for_hibernate_5_setting_for_an_association_block_inside_or">GORM for Hibernate 5: setting for an association block inside <code>or</code></h4>
+<div class="paragraph">
+<p>An association block written inside <code>or { }</code>, such as <code>or { child { eq('name', 'kid') }; eq('name', 'orphan') }</code>, joins the association with an inner join, so it leaves out an entity without the association before the other branch can match it (issue <a href="https://github.com/apache/grails-core/issues/16924">#16924</a>). A where query with <code>||</code> over an association, such as <code>Parent.where { child.name == 'kid' || name == 'orphan' }</code>, does the same. That is unchanged by default. Grails 8.0.3 adds the <code>grails.gorm.leftJoinAssociationInOr</code> setting for GORM for Hibernate 5, default <code>false</code>. Grails 8.2.0 is planned to turn it on by default, and Grails 9 removes it; see <a href="upgrading.html#compatibilitySettings">Compatibility Settings</a>. GORM for Hibernate 7 does not read the setting, and its association blocks inside <code>or</code> are unchanged.</p>
+</div>
+<div class="paragraph">
+<p>With <code>grails.gorm.leftJoinAssociationInOr: true</code>:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A block on an association to one entity is a left join, as the criteria guide describes the <code>or</code>, and the entities without the association are found by the other branches. A block on a collection stays an inner join, with or without the setting. A criteria query, a detached criteria, a where query, <code>count</code> and the <code>totalCount</code> of a paged list can return more rows. Search for association blocks inside <code>or</code>, and for where queries with <code>||</code> over an association.</p>
+</li>
+<li>
+<p>A block still requires an associated entity that matches it: a null test in the block does not match an entity without the association. A block outside an <code>or</code> requires the association as before, also when it follows a block inside one, and so does a block without criteria. In a criteria query, a block on an association of the entity&#8217;s own class, which is left-joined by default, keeps its results.</p>
+</li>
+<li>
+<p>A block in a <code>not</code> requires the association too, also when the <code>not</code> is a branch of an <code>or</code>: the entities without the association are found by the other branches, not by the negation. An <code>or</code> inside a <code>not</code>, as in <code>not { or { &#8230;&#8203; } }</code>, keeps the entities without the association.</p>
+</li>
+<li>
+<p>The setting changes only the joins that the query leaves to GORM. An association that the query gives an alias, with <code>createAlias</code> or as in <code>def c = child</code> in a where query, is joined as before, and so is one that the query requests a join type for. A block that names its alias, as in <code>club('c') { }</code> of a detached criteria, requires the association of the whole query, also when an unnamed block in an <code>or</code> made the join first.</p>
 </li>
 </ul>
 </div>
@@ -11539,6 +11605,28 @@ that were added to the descriptor by hand.</p>
 </div>
 </div>
 <div class="sect3">
+<h4 id="_hibernate_5_composite_id_sorts_a_sorted_hasmany_and_a_criteria_builder_of_its_own">Hibernate 5: composite id sorts, a sorted hasMany and a criteria builder of its own</h4>
+<div class="paragraph">
+<p>These calls on GORM for Hibernate 5 failed. As of Grails 8.0.3 each does what it asks:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Sorting a domain class with a composite id by one of the properties of the id threw a <code>NullPointerException</code>; it sorts now (issue <a href="https://github.com/apache/grails-core/issues/14451">#14451</a>).</p>
+</li>
+<li>
+<p>A default <code>sort</code> of a <code>hasMany</code> that names a property the associated entity does not have failed with a <code>NullPointerException</code> at startup; the error now names the association and the sort.</p>
+</li>
+<li>
+<p>A sort by a property of an association, in a string or a map, on a criteria builder constructed with a session factory, <code>new HibernateCriteriaBuilder(Book, sessionFactory).list(sort: 'author.name') { }</code>, threw <code>IllegalArgumentException: Unexpected: class is not a domain class</code>. It now looks up the datastore of the class when a sort needs the mapping, and gives what the criteria builder of the class gives for the same call: the <code>grails.gorm.leftJoinAssociationSort</code> setting and the join type of the <code>fetch</code> argument apply, and a fetched collection comes back with its elements once. A class that GORM does not know, and the session factory of a tenant with <code>SCHEMA</code> multi-tenancy, still throw.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>To keep the earlier result of these calls there is nothing to keep: they threw or failed.</p>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_bulk_deleteall_and_updateall_reject_max_and_offset_with_hibernate_5">Bulk deleteAll and updateAll reject max and offset with Hibernate 5</h4>
 <div class="paragraph">
 <p>With Hibernate 5, <code>deleteAll()</code> and <code>updateAll(Map)</code> on a <code>where</code> query or a <code>DetachedCriteria</code> run one <code>delete</code> or <code>update</code> statement. The statement has no row limit, so a query that carries <code>max</code> or an <code>offset</code> other than 0 used to write to every matching row: <code>Person.where { age &gt; 18 }.max(2).deleteAll()</code> deleted all of them (issue <a href="https://github.com/apache/grails-core/issues/16832">#16832</a>). <code>deleteAll()</code> and <code>updateAll(Map)</code> now throw an <code>InvalidDataAccessResourceUsageException</code> that names the <code>max</code> or <code>offset</code> value, and write nothing. An <code>offset(0)</code> skips no rows, so a query that has only that still writes its matching rows, as before.</p>
@@ -11576,6 +11664,40 @@ Person.where { id <span class="keyword">in</span> ids }.deleteAll()</code></pre>
 </div>
 <div class="paragraph">
 <p>Code that casts a number <code>JsonSlurper</code> returned to <code>Long</code>, or tests it with <code>instanceof Long</code>, has to expect a <code>BigInteger</code> for such an integer.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_where_query_that_can_see_a_variable_named_like_a_criterion_runs">A where query that can see a variable named like a criterion runs</h4>
+<div class="paragraph">
+<p>In a class, a <code>where</code> query that could see a local variable or a parameter with the name of a call that the query is rewritten into, such as <code>eq</code>, <code>like</code>, <code>or</code> or <code>delegate</code>, threw a <code>MissingMethodException</code>, whether or not the query used the variable (issue <a href="https://github.com/apache/grails-core/issues/17710">#17710</a>): <code>def eq = 'a'; Book.where { title == eq }</code> threw, and so did <code>def eq = 'a'; Book.where { title == 'b' }</code>. As of Grails 8.0.3 such a query returns its rows. A query that can see such a variable together with a variable named <code>getDelegate</code> is a compile error that names the line; rename one of them.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_remember_me_login_is_redirected_only_for_a_get_page_request">A remember-me login is redirected only for a GET page request</h4>
+<div class="paragraph">
+<p>Before, every request that logged in through the remember-me cookie was handed to the authentication success handler, which redirected it and stopped the filter chain. A POST, PUT, PATCH, DELETE, HEAD or Ajax request was turned into a GET, or into the Ajax success URL, and its action never ran. The request for the login form was redirected as well, which sent a remembered user from the login form back to the page that had asked for a full login, and back again.</p>
+</div>
+<div class="paragraph">
+<p>As of Grails 8.0.3, only a GET that is not an Ajax call and not the request for the login form is redirected:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>a remember-me login on a POST, PUT, PATCH, DELETE or HEAD request, or on an Ajax request, goes on down the filter chain as the remembered user, so it reaches the controller if the access rules allow that user, and the filter saves nothing in the request cache for it;</p>
+</li>
+<li>
+<p>a remember-me login on the request for the login form (<code>auth.loginFormUrl</code>, compared by its path) reaches the login controller;</p>
+</li>
+<li>
+<p>the success handler is still called after <code>onSuccessfulAuthentication</code>, once, for the requests that are redirected, so a subclass of <code>GrailsRememberMeAuthenticationFilter</code> that overrides <code>onSuccessfulAuthentication</code>, with or without calling <code>super</code>, behaves as it did.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The filter skips the request cache for a request with another method, an Ajax call and a request for the login form. A GET page request is still saved, also when a subclass or a bean of the application&#8217;s own sets no success handler and the request goes on down the chain. A request that changes data and carries only the remember-me cookie now can run its action on that first request, as it already did on every later request of the session, so it needs the same protection against cross-site requests (the token of a form, <code>SameSite</code> on the cookie) as the requests that follow it.</p>
+</div>
+<div class="paragraph">
+<p>A custom <code>authenticationSuccessHandler</code> that handled the remember-me login of a POST, a PUT, a PATCH, a DELETE, a HEAD or an Ajax request is not called for it now: that request reaches its action, which a redirect would have replaced. An application that needs its own logic for such a login overrides <code>onSuccessfulAuthentication</code> in a subclass of the filter, calling <code>super</code>, as that method runs once, at the login, for every request.</p>
 </div>
 </div>
 <div class="sect3">
@@ -11713,6 +11835,40 @@ leave the <code>maxSize</code> out of the constraints of the enum.</p>
 </div>
 <div class="paragraph">
 <p>No compatibility setting is needed: the earlier total did not match the list that it came with, so no application could use it to page through the groups.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_chained_transaction_manager_discovers_uninstantiated_singleton_factorybean_transaction_managers">Chained transaction manager discovers uninstantiated singleton <code>FactoryBean</code> transaction managers</h4>
+<div class="paragraph">
+<p>As of Grails 8.0.3, when <code>grails.transaction.chainedTransactionManager.enabled</code> is <code>true</code>, Grails also discovers uninstantiated singleton-scoped <code>FactoryBean</code> definitions that declare a <code>PlatformTransactionManager</code> product type (through <code>FactoryBean.OBJECT_TYPE_ATTRIBUTE</code> or generic type parameters) and are known to produce singletons without eager instantiation. Previously, uninstantiated <code>FactoryBean</code> definitions were skipped during chained transaction manager discovery, so a custom <code>FactoryBean</code> that inherits the default <code>FactoryBean.isSingleton()</code> (<code>true</code>) — and a secondary Hibernate 7 datasource transaction manager — could be left out of <code>ChainedTransactionManager</code>.</p>
+</div>
+<div class="paragraph">
+<p>This change applies to every application with <code>grails.transaction.chainedTransactionManager.enabled: true</code>, even when not using Spring AOT:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>An uninstantiated singleton-scoped <code>FactoryBean</code> whose bean name matches the chained transaction manager pattern (by default <code>(?i).*transactionManager(_.+)?</code>) and whose concrete class inherits <code>FactoryBean.isSingleton()</code> now joins <code>ChainedTransactionManager</code> and participates in commit and rollback without being eagerly instantiated during bean-definition post-processing.</p>
+</li>
+<li>
+<p>Prototype and other non-singleton beans, prototype-scoped <code>FactoryBean</code> definitions, <code>FactoryBean</code> classes that override <code>isSingleton()</code> (such as <code>AbstractFactoryBean</code> subclasses or prototype factories), <code>SmartFactoryBean</code> classes that override <code>isPrototype()</code>, factory-method definitions, and non-final supplier-backed definitions are still left out unless already instantiated as singletons.</p>
+</li>
+<li>
+<p>Additional datasources with <code>transactional: false</code> or <code>readOnly: true</code>, as well as <code>JtaTransactionManager</code> and existing <code>ChainedTransactionManager</code> primary beans, continue to be excluded.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Review which transaction managers participate in <code>ChainedTransactionManager</code> commit and rollback in applications that enable chaining. To keep a custom transaction manager independent of the chain, exclude its bean name with <code>grails.transaction.chainedTransactionManager.blacklistPattern</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">grails</span>:
+  <span class="key">transaction</span>:
+    <span class="key">chainedTransactionManager</span>:
+      <span class="key">enabled</span>: <span class="string"><span class="content">true</span></span>
+      <span class="key">blacklistPattern</span>: <span class="string"><span class="content">'transactionManager_custom'</span></span></code></pre>
+</div>
 </div>
 </div>
 </div>
@@ -15771,7 +15927,48 @@ on and off, and a test task that sets one to <code>false</code> under its full n
 </div>
 </div>
 <div class="sect2">
-<h3 id="_grails_7_0_19">Grails 7.0.19</h3>
+<h3 id="grails-7-0-19">Grails 7.0.19</h3>
+<div class="sect3">
+<h4 id="_saving_a_detached_mongodb_instance_with_an_assigned_identifier">Saving a detached MongoDB instance with an assigned identifier</h4>
+<div class="paragraph">
+<p>With <code>id generator: 'assigned'</code>, GORM for MongoDB inserted an instance that the session did not hold, so saving an instance that was loaded in another session failed with a duplicate key error. <code>save()</code> and <code>merge()</code> now update such an instance when it has a <code>version</code> and its row is stored:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>An instance whose row was changed since it was read throws an <code>OptimisticLockingException</code>. GORM manages the <code>version</code>: setting it in application code is not supported.</p>
+</li>
+<li>
+<p>A multi-tenant entity with <code>DISCRIMINATOR</code> multi-tenancy is inserted, as before, because its tenants share a collection.</p>
+</li>
+<li>
+<p>Saving a detached instance inside <code>withDatabase</code> or <code>withCollection</code>, or after <code>useDatabase</code> or <code>useCollection</code>, inserts it, as before. Under another tenant with a database per tenant, it updates the row with its identifier and version there, and inserts it where there is none.</p>
+</li>
+<li>
+<p>An entity with <code>version false</code> or an unacknowledged write concern is inserted, as before.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>An insert that is rejected or vetoed now leaves the <code>version</code> as it was, instead of <code>0</code>.</p>
+</div>
+<div class="paragraph">
+<p>With a <code>version</code> and <code>id generator: 'assigned'</code>, an instance that the session holds also behaves differently after a failed write:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>An instance whose insert was rejected as a duplicate, saved again in the same session, updated the stored row with the same identifier. It is now inserted again, and rejected again.</p>
+</li>
+<li>
+<p>An instance whose update failed with an <code>OptimisticLockingException</code>, saved again, wrote over the other change. It now fails again.</p>
+</li>
+<li>
+<p>When a flush fails, an instance whose update was not confirmed gets its old <code>version</code> back, also one whose row was written, as when another instance of its class was stale. Saving that instance again throws an <code>OptimisticLockingException</code> until it is read again. It used to save.</p>
+</li>
+</ul>
+</div>
+</div>
 <div class="sect3">
 <h4 id="_in_memory_datastore_a_block_on_an_association_that_is_mapped_under_another_key">In-memory datastore: a block on an association that is mapped under another key</h4>
 <div class="paragraph">
@@ -15812,6 +16009,31 @@ on and off, and a test task that sets one to <code>false</code> under its full n
 </li>
 <li>
 <p>There is no setting to restore the earlier results.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_gorm_for_hibernate_5_setting_for_an_association_block_inside_or">GORM for Hibernate 5: setting for an association block inside <code>or</code></h4>
+<div class="paragraph">
+<p>An association block written inside <code>or { }</code>, such as <code>or { child { eq('name', 'kid') }; eq('name', 'orphan') }</code>, joins the association with an inner join, so it leaves out an entity without the association before the other branch can match it (issue <a href="https://github.com/apache/grails-core/issues/16924">#16924</a>). A where query with <code>||</code> over an association, such as <code>Parent.where { child.name == 'kid' || name == 'orphan' }</code>, does the same. That is unchanged by default. 7.0.19 adds the <code>grails.gorm.leftJoinAssociationInOr</code> setting, default <code>false</code>. Grails 8.2.0 is planned to turn it on by default, and Grails 9 removes it; see <a href="upgrading.html#compatibilitySettings">Compatibility Settings</a>.</p>
+</div>
+<div class="paragraph">
+<p>With <code>grails.gorm.leftJoinAssociationInOr: true</code>:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A block on an association to one entity is a left join, as the criteria guide describes the <code>or</code>, and the entities without the association are found by the other branches. A block on a collection stays an inner join, with or without the setting. A criteria query, a detached criteria, a where query, <code>count</code> and the <code>totalCount</code> of a paged list can return more rows. Search for association blocks inside <code>or</code>, and for where queries with <code>||</code> over an association.</p>
+</li>
+<li>
+<p>A block still requires an associated entity that matches it: a null test in the block does not match an entity without the association. A block outside an <code>or</code> requires the association as before, also when it follows a block inside one, and so does a block without criteria. In a criteria query, a block on an association of the entity&#8217;s own class, which is left-joined by default, keeps its results.</p>
+</li>
+<li>
+<p>A block in a <code>not</code> requires the association too, also when the <code>not</code> is a branch of an <code>or</code>: the entities without the association are found by the other branches, not by the negation. An <code>or</code> inside a <code>not</code>, as in <code>not { or { &#8230;&#8203; } }</code>, keeps the entities without the association.</p>
+</li>
+<li>
+<p>The setting changes only the joins that the query leaves to GORM. An association that the query gives an alias, with <code>createAlias</code> or as in <code>def c = child</code> in a where query, is joined as before, and so is one that the query requests a join type for. A block that names its alias, as in <code>club('c') { }</code> of a detached criteria, requires the association of the whole query, also when an unnamed block in an <code>or</code> made the join first.</p>
 </li>
 </ul>
 </div>
@@ -15938,6 +16160,28 @@ larger number needs no workaround for a criteria. A page of a <code>where</code>
 </div>
 </div>
 <div class="sect3">
+<h4 id="_hibernate_5_composite_id_sorts_a_sorted_hasmany_and_a_criteria_builder_of_its_own">Hibernate 5: composite id sorts, a sorted hasMany and a criteria builder of its own</h4>
+<div class="paragraph">
+<p>These calls on Hibernate 5 failed. Each now does what it asks:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Sorting a domain class with a composite id by one of the properties of the id threw a <code>NullPointerException</code>; it sorts now (issue <a href="https://github.com/apache/grails-core/issues/14451">#14451</a>).</p>
+</li>
+<li>
+<p>A default <code>sort</code> of a <code>hasMany</code> that names a property the associated entity does not have failed with a <code>NullPointerException</code> at startup; the error now names the association and the sort.</p>
+</li>
+<li>
+<p>A sort by a property of an association, in a string or a map, on a criteria builder constructed with a session factory, <code>new HibernateCriteriaBuilder(Book, sessionFactory).list(sort: 'author.name') { }</code>, threw <code>IllegalArgumentException: Unexpected: class is not a domain class</code>. It now looks up the datastore of the class when a sort needs the mapping, and gives what the criteria builder of the class gives for the same call: the <code>grails.gorm.leftJoinAssociationSort</code> setting and the join type of the <code>fetch</code> argument apply, and a fetched collection comes back with its elements once. A class that GORM does not know, and the session factory of a tenant with <code>SCHEMA</code> multi-tenancy, still throw.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>To keep the earlier result of these calls there is nothing to keep: they threw or failed.</p>
+</div>
+</div>
+<div class="sect3">
 <h4 id="_bulk_deleteall_and_updateall_reject_max_and_offset">Bulk deleteAll and updateAll reject max and offset</h4>
 <div class="paragraph">
 <p>With Hibernate 5, <code>deleteAll()</code> and <code>updateAll(Map)</code> on a <code>where</code> query or a <code>DetachedCriteria</code> run one <code>delete</code> or <code>update</code> statement. The statement has no row limit, so a query that carries <code>max</code> or an <code>offset</code> other than 0 used to write to every matching row: <code>Person.where { age &gt; 18 }.max(2).deleteAll()</code> deleted all of them (issue <a href="https://github.com/apache/grails-core/issues/16832">#16832</a>). <code>deleteAll()</code> and <code>updateAll(Map)</code> now throw an <code>InvalidDataAccessResourceUsageException</code> that names the <code>max</code> or <code>offset</code> value, and write nothing. An <code>offset(0)</code> skips no rows, so a query that has only that still writes its matching rows, as before.</p>
@@ -16023,6 +16267,43 @@ them without an error. When an <code>ObjectMapper</code> reads a string with suc
 </div>
 <div class="paragraph">
 <p>Grails 7.0.19 imports the platforms of the Grails BOM before <code>spring-boot-dependencies</code>, so these modules get the versions that the Grails BOM manages, as they did in a 7.0.18 build without the plugin. A Maven build that imports the Grails BOM gets them too. An application that upgrades from an earlier release compares its own dependencies, as both BOMs managed other versions there.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_where_query_with_a_subquery_that_uses_the_enclosing_alias_inside_or_compiles">A where query with a subquery that uses the enclosing alias inside <code>||</code> or <code>&amp;&amp;</code> compiles</h4>
+<div class="paragraph">
+<p>As of Grails 7.0.19, a <code>where</code> query such as <code>name == 'x' || exists(Club.where { id == t.club }.property('name'))</code>, where <code>t</code> is an alias of the enclosing query declared with <code>def t = Team</code>, compiles (issue <a href="https://github.com/apache/grails-core/issues/17177">#17177</a>). It failed to compile with a <code>NullPointerException</code> from the Groovy class generator, with <code>||</code> and <code>&amp;&amp;</code> alike and in a method or a static property. An explicit <code>or { }</code> or <code>and { }</code> block was not affected.</p>
+</div>
+<div class="paragraph">
+<p>In a class, a <code>where</code> query that uses a variable or parameter with the name of a call that the query is rewritten into also runs now, such as <code>def eq = 'a'; Book.where { title == eq }</code>. It threw a <code>MissingMethodException</code>. A query that holds such a variable together with a variable named <code>getDelegate</code> is a compile error that names the line.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_remember_me_login_is_redirected_only_for_a_get_page_request">A remember-me login is redirected only for a GET page request</h4>
+<div class="paragraph">
+<p>Before, every request that logged in through the remember-me cookie was handed to the authentication success handler, which redirected it and stopped the filter chain. A POST, PUT, PATCH, DELETE, HEAD or Ajax request was turned into a GET, or into the Ajax success URL, and its action never ran. The request for the login form was redirected as well, which sent a remembered user from the login form back to the page that had asked for a full login, and back again.</p>
+</div>
+<div class="paragraph">
+<p>Now only a GET that is not an Ajax call and not the request for the login form is redirected:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>a remember-me login on a POST, PUT, PATCH, DELETE or HEAD request, or on an Ajax request, goes on down the filter chain as the remembered user, so it reaches the controller if the access rules allow that user, and the filter saves nothing in the request cache for it;</p>
+</li>
+<li>
+<p>a remember-me login on the request for the login form (<code>auth.loginFormUrl</code>, compared by its path) reaches the login controller;</p>
+</li>
+<li>
+<p>the success handler is still called after <code>onSuccessfulAuthentication</code>, once, for the requests that are redirected, so a subclass of <code>GrailsRememberMeAuthenticationFilter</code> that overrides <code>onSuccessfulAuthentication</code>, with or without calling <code>super</code>, behaves as it did.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The filter skips the request cache for a request with another method, an Ajax call and a request for the login form. A GET page request is still saved, also when a subclass or a bean of the application&#8217;s own sets no success handler and the request goes on down the chain. A request that changes data and carries only the remember-me cookie now can run its action on that first request, as it already did on every later request of the session, so it needs the same protection against cross-site requests (the token of a form, <code>SameSite</code> on the cookie) as the requests that follow it.</p>
+</div>
+<div class="paragraph">
+<p>A custom <code>authenticationSuccessHandler</code> that handled the remember-me login of a POST, a PUT, a PATCH, a DELETE, a HEAD or an Ajax request is not called for it now: that request reaches its action, which a redirect would have replaced. An application that needs its own logic for such a login overrides <code>onSuccessfulAuthentication</code> in a subclass of the filter, calling <code>super</code>, as that method runs once, at the login, for every request.</p>
 </div>
 </div>
 </div>
@@ -17336,6 +17617,15 @@ environments {
 </tr>
 </thead>
 <tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>grails.gorm.leftJoinAssociationInOr</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">With <code>true</code>, an association block to one entity that is a branch of an <code>or</code>, and a where query with <code>||</code> over such an association, keep the instances whose association is <code>null</code> for the other branches. A block on a collection is an inner join with either value. With <code>false</code>, the association is joined with an inner join, which leaves those instances out. Applies to GORM for Hibernate 5. Grails 8.2.0 is planned to turn it on by default. Explicit <code>false</code> logs a startup warning naming Grails 9. See <a href="upgrading.html#grails-7-0-19">Grails 7.0.19</a>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">7.0.19</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">9.0.0</p></td>
+</tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>grails.gorm.leftJoinAssociationSort</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">With <code>true</code>, a sort by a property of an association, such as <code>Book.list(sort: 'author.name')</code>, joins the association with a left join, so the sort keeps the instances whose association is <code>null</code>. With <code>false</code>, it joins the association with an inner join, which leaves those instances out. Applies to GORM for Hibernate. Explicit <code>false</code> logs a startup warning naming Grails 9. See <a href="upgrading.html#grails-7-0-18">Grails 7.0.18</a>.</p></td>
@@ -18750,6 +19040,20 @@ GORM for Hibernate runs on Hibernate 5.6 by default, with Hibernate 7.4 availabl
         <span class="key">failOnError</span>:
             - <span class="string"><span class="content">com.companyname.somepackage</span></span>
             - <span class="string"><span class="content">com.companyname.someotherpackage</span></span></code></pre>
+</div>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>grails.gorm.leftJoinAssociationInOr</code> - If set to <code>true</code>, an association block to one entity that is a branch of an <code>or</code>, such as <code>or { author { eq('name', 'Stephen King') }; eq('title', 'Anonymous') }</code>, and a where query with <code>||</code> over such an association, keep the instances without the association for the other branches. By default the association is joined with an inner join, which leaves those instances out. A block on a collection keeps its inner join with or without the setting. Available with GORM for Hibernate 5 as of Grails 7.0.19.</p>
+</li>
+</ul>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">grails</span>:
+    <span class="key">gorm</span>:
+        <span class="key">leftJoinAssociationInOr</span>: <span class="string"><span class="content">true</span></span></code></pre>
 </div>
 </div>
 <div class="ulist">
@@ -53976,6 +54280,22 @@ grails.plugin.springsecurity.digest.realmName = <span class="string"><span class
 <h4 id="core-rememberMeCookie">Remember-Me Cookie</h4>
 <div class="paragraph">
 <p>Spring Security supports creating a remember-me cookie so that users are not required to log in with a username and password for each session. This is optional and is usually implemented as a checkbox on the login form; the default <code>auth.gsp</code> supplied by the plugin has this feature.</p>
+</div>
+<div class="paragraph">
+<p>When a request arrives with a remember-me cookie and no session, the user is logged in from the cookie. What happens next depends on the request:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A page fetched with a GET is redirected to, through the authentication success handler, so that the browser lands on the page it asked for.</p>
+</li>
+<li>
+<p>The request for the login form (<code>auth.loginFormUrl</code>) is not redirected, and reaches the login controller: a page that needs a full login sends a remembered user there, and redirecting back to the page would bounce between the two. Only the path of <code>auth.loginFormUrl</code> is compared, without its query or fragment, whether it is a path or an absolute URL.</p>
+</li>
+<li>
+<p>A POST, PUT, PATCH, DELETE or HEAD request, or a request that comes from Ajax (see <a href="#core-ajax">Ajax Authentication</a>), is not redirected: redirecting it would turn it into a GET, or into the Ajax success URL, and its action would not run. It goes on as the remembered user, to the controller if the access rules allow that user, and the remember-me filter saves nothing in the request cache for it.</p>
+</li>
+</ul>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <caption class="title">Table 13. Remember-me configuration options</caption>

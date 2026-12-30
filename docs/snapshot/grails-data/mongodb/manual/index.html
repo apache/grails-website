@@ -2453,21 +2453,103 @@ Compiling the same sources with an IDE configured to bypass Gradle produces <cod
 <div class="sect3">
 <h4 id="_assigned_identifiers">Assigned Identifiers</h4>
 <div class="paragraph">
-<p>Note that if you manually assign an identifier, then you will need to use the <code>insert</code> method instead of the <code>save</code> method, otherwise GORM can&#8217;t work out whether you are trying to achieve an insert or an update. Example:</p>
+<p>With an assigned identifier the instance has its identifier before it is saved, so the identifier cannot tell GORM whether the instance is stored. Declare the identifier as assigned, and choose the method that says what you mean:</p>
 </div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Method</th>
+<th class="tableblock halign-left valign-top">What it does with an instance that the session does not hold</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>insert()</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Inserts it. A duplicate identifier is rejected.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>save()</code>, <code>merge()</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">For a stateful entity, updates the stored row when the instance has a <code>version</code>, which it gets when it is loaded or saved, and there is a row with the identifier. Otherwise inserts the instance.</p></td>
+</tr>
+</tbody>
+</table>
 <div class="listingblock">
 <div class="content">
 <pre class="CodeRay highlight"><code data-lang="groovy"><span class="type">class</span> <span class="class">Person</span> {
     <span class="predefined-type">String</span> id
+    <span class="predefined-type">String</span> name
+
+    <span class="directive">static</span> mapping = {
+        id <span class="key">generator</span>: <span class="string"><span class="delimiter">'</span><span class="content">assigned</span><span class="delimiter">'</span></span>
+    }
 }
 ...
-Person p = <span class="keyword">new</span> Person()
+Person p = <span class="keyword">new</span> Person(<span class="key">name</span>: <span class="string"><span class="delimiter">&quot;</span><span class="content">Fred</span><span class="delimiter">&quot;</span></span>)
 p.id = <span class="string"><span class="delimiter">&quot;</span><span class="content">Fred</span><span class="delimiter">&quot;</span></span>
-<span class="comment">// to insert</span>
-p.insert()
-<span class="comment">// to update</span>
-p.save()</code></pre>
+p.save(<span class="key">flush</span>: <span class="predefined-constant">true</span>)
+<span class="comment">// after the session has ended, the version tells that the instance is stored</span>
+p.name = <span class="string"><span class="delimiter">&quot;</span><span class="content">Frederick</span><span class="delimiter">&quot;</span></span>
+p.save(<span class="key">flush</span>: <span class="predefined-constant">true</span>)</code></pre>
 </div>
+</div>
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="Warning"></i>
+</td>
+<td class="content">
+GORM manages the <code>version</code>. Setting or changing it in application code is not supported.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>A stored row is one with the identifier that belongs to the same class. With discriminator multi-tenancy the tenants share a collection, so a multi-tenant entity is not updated this way: <code>save</code> and <code>merge</code> insert an instance that the session does not hold. Versioned entities follow optimistic locking:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>save</code> or <code>merge</code> of an instance whose row was changed since it was read throws an <code>OptimisticLockingException</code>.</p>
+</li>
+<li>
+<p>If the row was removed, the instance is inserted again.</p>
+</li>
+<li>
+<p>An insert that was rejected or vetoed leaves the <code>version</code> as it was. A flush that fails also gives the old <code>version</code> back to every instance whose update was not confirmed, including one whose row was written before the failure: read that instance again before updating it.</p>
+</li>
+<li>
+<p>A flush with an unacknowledged write concern cannot tell that a write was rejected, so it takes every write as made. Optimistic locking needs acknowledged writes: an instance whose insert was rejected by such a flush can update the stored row when it is saved later.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The session knows an instance by its identifier. While it holds another instance with the same identifier, <code>save</code> updates that row, as before; use <code>insert</code> to have a duplicate rejected. An entity mapped with an unacknowledged write concern is not looked up: <code>save</code> inserts an instance that the session does not hold. A stateless entity is not looked up either: <code>save</code> updates it, as before, so use <code>insert</code> to store a new one.</p>
+</div>
+<div class="paragraph">
+<p>The <code>version</code> is what makes the update possible. Don&#8217;t declare it, GORM adds it. An entity with <code>version false</code> has nothing to tell a stored instance from a new one, so <code>save</code> and <code>merge</code> insert an instance that the session does not hold, and a duplicate identifier is rejected.</p>
+</div>
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="Warning"></i>
+</td>
+<td class="content">
+The identifier of a stored entity cannot be changed. Changing it in application code is not supported.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>Inside <code>withCollection</code> or <code>withDatabase</code>, and after <code>useCollection</code> or <code>useDatabase</code>, an instance that the session does not hold is inserted, because the write can happen after the block has ended. A flush inside such a block of an update saved outside it throws an <code>OptimisticLockingException</code>.</p>
+</div>
+<div class="paragraph">
+<p>With a database per tenant, an instance is updated in the database of the current tenant. Saving an instance that was read under another tenant updates the row with the same identifier and version there, as it does for a generated identifier.</p>
 </div>
 </div>
 <div class="sect3">

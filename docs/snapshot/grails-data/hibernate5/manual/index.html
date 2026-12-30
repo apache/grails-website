@@ -1498,6 +1498,11 @@ p.delete()</code></pre>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>grails.gorm.leftJoinAssociationInOr</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether an association block to one entity that is a branch of an <code>or</code> keeps the instances without the association</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>grails.gorm.leftJoinAssociationSort</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Whether a sort by a property of an association joins the association with a left join and so keeps the instances whose association is <code>null</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
@@ -3138,6 +3143,9 @@ a.save()</code></pre>
 </div>
 <div class="paragraph">
 <p>In this case the <code>flights</code> association will be loaded at the same time as its <code>Airport</code> instance, although a second query will be executed to fetch the collection. You can also use <code>fetch: 'join'</code> instead of <code>lazy: false</code> , in which case GORM will only execute a single query to get the airports and their flights. This works well for single-ended associations, but you need to be careful with one-to-manys. Queries will work as you&#8217;d expect right up to the moment you add a limit to the number of results you want. At that point, you will likely end up with fewer results than you were expecting. The reason for this is quite technical but ultimately the problem arises from GORM using a left outer join.</p>
+</div>
+<div class="paragraph">
+<p><code>findAll()</code> and <code>list()</code> also load, in the same select, a to-one association mapped with <code>fetch: 'join'</code> that the queried class declares or inherits, so reading it for each row does not run one extra query per row. They do not do so for an association that is part of a composite identifier, or that the <code>fetch</code> argument names, which follows the argument. With <code>lock: true</code>, they add no join for the mapping, and still follow the <code>fetch</code> argument. A criteria query leaves the mapping to Hibernate, which joins the association subject to <code>hibernate.max_fetch_depth</code>.</p>
 </div>
 <div class="paragraph">
 <p>So, the recommendation is currently to use <code>fetch: 'join'</code> for single-ended associations and <code>lazy: false</code> for one-to-manys.</p>
@@ -4880,6 +4888,19 @@ def results = c.list {
 </div>
 <div class="paragraph">
 <p>Here we find all accounts that have either performed transactions in the last 10 days OR have been recently created in the last 10 days.</p>
+</div>
+<div class="paragraph">
+<p>By default, an association block is an inner join, also inside an <code>or</code>, so an account without transactions is left out even when it was recently created. Set <code>grails.gorm.leftJoinAssociationInOr</code> to <code>true</code> to keep an entity that has no association to one entity: a block that restricts that association is then a branch of the <code>or</code> and does not remove the entities without it. A where query with <code>||</code> over such an association follows the same setting. A block on a collection, such as the transactions of an account, stays an inner join with or without the setting.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="yaml"><span class="key">grails</span>:
+    <span class="key">gorm</span>:
+        <span class="key">leftJoinAssociationInOr</span>: <span class="string"><span class="content">true</span></span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>With the setting, a block outside an <code>or</code> and a block without criteria still require the association, and so does a block in a <code>not</code>, unless an <code>or</code> is between the block and the <code>not</code>: the instances without the association are found by the other branches of the <code>or</code>, not by the block or its negation. The setting changes only the joins that the query leaves to GORM. An association that the query gives an alias, with <code>createAlias</code> or as in <code>def c = child</code> in a where query, is joined as before, and so is one that the query requests a join type for. A block that names its alias, as in <code>club('c') { }</code> of a detached criteria, requires the association of the whole query, also when an unnamed block in an <code>or</code> made the join first. In a criteria query, a block on an association of the entity&#8217;s own class is left-joined with or without the setting, and keeps its results.</p>
 </div>
 <div class="paragraph">
 <p>Inside an association block, name the properties of that association plainly, as <code>date</code> above. A dotted path such as <code>likes { eq('tag.name', 'a') }</code>, which goes through another association of the block, is rejected with a <code>QueryException</code>: declare an alias for that association inside the block instead, as in <code>likes { createAlias('tag', 't'); eq('t.name', 'a') }</code>. Hibernate 7 accepts the dotted form. When a name in such a path is also an alias declared outside the block with <code>createAlias</code>, the path starts at that outer alias in Hibernate 7, so write the local alias form for code that has to run on both.</p>
