@@ -249,6 +249,27 @@ Unit tests use an in-memory implementation of GORM without Hibernate, and as suc
 <div class="paragraph">
 <p>The <code>sort</code> and <code>order</code> arguments accepted alongside the pagination values are checked the same way as for <a href="list.html">list()</a>: <code>sort</code> must be a property path made up of identifiers separated by dots that resolves through the domain class mapping, and <code>order</code> must be <code>"asc"</code> or <code>"desc"</code> (case-insensitive, surrounding whitespace ignored). Any other value is rejected with an <code>IllegalArgumentException</code> before the query is built, so request parameters can be passed through without further checks. A dotted <code>sort</code> key whose first segment is an alias created with <code>createAlias</code> is left for the query to resolve; a bare name must be a property of the domain class.</p>
 </div>
+<div class="paragraph">
+<p>A collection of basic values, such as an enum collection declared with <code>hasMany</code>, is queried with a nested block whose criteria address the values through the <code>elements</code> property:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="CodeRay highlight"><code data-lang="groovy"><span class="keyword">def</span> contacts = Contact.createCriteria().list {
+    kinds {
+        eq(<span class="string"><span class="delimiter">'</span><span class="content">elements</span><span class="delimiter">'</span></span>, ContactKind.EMAIL)
+    }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Inside such a block <code>eq</code>, <code>in</code> and <code>inList</code> are available. The query returns every <code>Contact</code> that has at least one matching value.
+Several restrictions in one block test the same value, so <code>eq('elements', ContactKind.EMAIL)</code> and <code>eq('elements', ContactKind.PHONE)</code> in one <code>kinds</code> block match no <code>Contact</code>.
+The block joins the collection, as a block of an association does. Inside <code>or</code> and <code>not</code> it tests the joined values, so <code>not { kinds { eq('elements', ContactKind.EMAIL) } }</code> returns a <code>Contact</code> that has a value other than <code>EMAIL</code>, and no <code>Contact</code> without values.
+With Hibernate 5, a <code>Contact</code> is listed once for each value that matches.</p>
+</div>
+<div class="paragraph">
+<p>With Hibernate 7, a domain property mapped with <code>fetch: 'join'</code> on a to-one association, for example <code>destination fetch: 'join'</code>, is also loaded in the same select by <code>findAll()</code>, <code>list()</code> and criteria queries, so reading it for each row does not run one extra query per row.</p>
+</div>
 </div>
 <div class="sect2">
 <h3 id="_description">Description</h3>
